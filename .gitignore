@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+.tools/
+.research/
+artifacts/
+recordings/
+.vs/
+*.user
+*.log
+*.bak
+*.zip
+profiles/*
+!profiles/ets2-mapping.default.json
+test-runs/

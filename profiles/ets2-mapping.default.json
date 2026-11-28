@@ -1,0 +1,245 @@
+{
+  "Version": 1,
+  "SetupMode": "ThreeController",
+  "TwoControllerBrake": "CarSideLeverHold",
+  "Transmission": "SimpleAutomatic",
+  "SimpleAutoHoldToReverse": true,
+  "InvertAuxShiftDirections": false,
+  "EnableAuxPlaneTriggerIr": true,
+  "SwapLeftRightPaddles": false,
+  "LeftKnobSinglePulseFallback": false,
+  "RightKnobSinglePulseFallback": true,
+  "Bindings": [
+    {
+      "ActionId": "car.sideLever",
+      "DisplayName": "A 左侧独立拨杆 (刹车兼倒车杆)",
+      "Ets2Function": "已直接驱动刹车/倒车轴 Rz (下拨刹停·摁住自动转倒车·拨回即停)",
+      "VJoyButton": 0,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "wheel.key.R",
+      "DisplayName": "汽车钥匙 顶部键 (R)",
+      "Ets2Function": "电喇叭 (按住，H)",
+      "VJoyButton": 1,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "car.leftPaddle",
+      "DisplayName": "C 汽车左上拨杆",
+      "Ets2Function": "左转向灯 ([)",
+      "VJoyButton": 2,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "car.rightPaddle",
+      "DisplayName": "D 汽车右上拨杆",
+      "Ets2Function": "右转向灯 (])",
+      "VJoyButton": 3,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "pedal.key.Minus",
+      "DisplayName": "踏板左手柄 减号键 (-)",
+      "Ets2Function": "车顶警示旋转灯 (O)",
+      "VJoyButton": 4,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "car.leftKnob.cw",
+      "DisplayName": "E 汽车左旋钮正转",
+      "Ets2Function": "雨刷升档 / 切换 (P)",
+      "VJoyButton": 5,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "car.rightKnob.cw",
+      "DisplayName": "F 汽车右旋钮正转 (含容错)",
+      "Ets2Function": "灯光模式循环 (示廓/近光，L)",
+      "VJoyButton": 6,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.shift.up",
+      "DisplayName": "飞机摇杆 向右拨 (保留原模式)",
+      "Ets2Function": "挂前进D挡 / 升挡 (简易自动挡下自动屏蔽防误触)",
+      "VJoyButton": 7,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.shift.down",
+      "DisplayName": "飞机摇杆 向左拨 (保留原模式)",
+      "Ets2Function": "挂空挡N·倒车R挡 / 降挡 (简易自动挡下自动屏蔽防误触)",
+      "VJoyButton": 8,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "car.leftKnob.ccw",
+      "DisplayName": "E 汽车左旋钮反转",
+      "Ets2Function": "雨刷降档",
+      "VJoyButton": 9,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "car.rightKnob.ccw",
+      "DisplayName": "F 汽车右旋钮反转",
+      "Ets2Function": "远光灯切换 (K)",
+      "VJoyButton": 10,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "car.pull",
+      "DisplayName": "B 汽车右侧拉手",
+      "Ets2Function": "引擎点火 / 熄火 (拉一下启动·再拉熄火，E)",
+      "VJoyButton": 11,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "wheel.key.ZR",
+      "DisplayName": "汽车钥匙 肩键 (ZR)",
+      "Ets2Function": "驾驶室视角一键回正 (Num 5)",
+      "VJoyButton": 12,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.key.R",
+      "DisplayName": "飞机钥匙 顶部键 (R)",
+      "Ets2Function": "定速巡航开关 (C)",
+      "VJoyButton": 13,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "pedal.key.ZL",
+      "DisplayName": "踏板左手柄 肩键 (ZL)",
+      "Ets2Function": "世界大地图 (M)",
+      "VJoyButton": 14,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.plane.trigger",
+      "DisplayName": "飞机摇杆 前扳机 (射击键)",
+      "Ets2Function": "升降提升桥 (U)",
+      "VJoyButton": 15,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.key.B",
+      "DisplayName": "飞机钥匙 B键 (下)",
+      "Ets2Function": "驻车手刹开关 (Space)",
+      "VJoyButton": 16,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.key.A",
+      "DisplayName": "飞机钥匙 A键 (右)",
+      "Ets2Function": "确认互动：加油/交货/收费站 (Enter)",
+      "VJoyButton": 17,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "aux.key.X",
+      "DisplayName": "飞机钥匙 X键 (上)",
+      "Ets2Function": "挂车连接 / 脱钩 (T)",
+      "VJoyButton": 18,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.key.Y",
+      "DisplayName": "飞机钥匙 Y键 (左)",
+      "Ets2Function": "双闪危险报警灯 (F)",
+      "VJoyButton": 19,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.key.ZR",
+      "DisplayName": "飞机钥匙 肩键 (ZR)",
+      "Ets2Function": "发动机制动 (按住长下坡控速，B)",
+      "VJoyButton": 20,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "aux.key.Plus",
+      "DisplayName": "飞机钥匙 加号键 (+)",
+      "Ets2Function": "导航顾问地图缩放切换 (F5)",
+      "VJoyButton": 21,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.key.Home",
+      "DisplayName": "飞机钥匙 Home键",
+      "Ets2Function": "差速锁开关 (泥地脱困，V)",
+      "VJoyButton": 22,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.stick.left",
+      "DisplayName": "飞机钥匙 摇杆左推",
+      "Ets2Function": "向左转头看路口 (按住，Num /)",
+      "VJoyButton": 23,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "aux.stick.right",
+      "DisplayName": "飞机钥匙 摇杆右推",
+      "Ets2Function": "向右转头看右后视镜 (按住，Num *)",
+      "VJoyButton": 24,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "aux.key.Stick",
+      "DisplayName": "飞机钥匙 摇杆按下 (R3)",
+      "Ets2Function": "驾驶室视角一键回正 (Num 5)",
+      "VJoyButton": 25,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.stick.up",
+      "DisplayName": "飞机钥匙 摇杆上推",
+      "Ets2Function": "定速巡航提速 +5 km/h",
+      "VJoyButton": 26,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "aux.stick.down",
+      "DisplayName": "飞机钥匙 摇杆下推",
+      "Ets2Function": "定速巡航减速 -5 km/h",
+      "VJoyButton": 27,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "wheel.key.X",
+      "DisplayName": "汽车钥匙 X键",
+      "Ets2Function": "气喇叭 (按住，N)",
+      "VJoyButton": 28,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "wheel.key.Y",
+      "DisplayName": "汽车钥匙 Y键",
+      "Ets2Function": "远光闪灯 / 超车提示 (按住，J)",
+      "VJoyButton": 29,
+      "Behavior": "Hold"
+    },
+    {
+      "ActionId": "wheel.key.A",
+      "DisplayName": "汽车钥匙 A键",
+      "Ets2Function": "车载仪表盘行车电脑翻页 (I)",
+      "VJoyButton": 30,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "wheel.key.B",
+      "DisplayName": "汽车钥匙 B键",
+      "Ets2Function": "车内 / 车外跟车视角切换 (9)",
+      "VJoyButton": 31,
+      "Behavior": "PulseOnPress"
+    },
+    {
+      "ActionId": "wheel.key.Plus",
+      "DisplayName": "汽车钥匙 加号键 (+)",
+      "Ets2Function": "暂停菜单 (Esc)",
+      "VJoyButton": 32,
+      "Behavior": "PulseOnPress"
+    }
+  ]
+}

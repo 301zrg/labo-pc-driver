@@ -1,0 +1,124 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pinned .NET 10 SDK (SHA-512 verified)
+        shell: pwsh
+        run: ./setup.ps1
+
+      - name: Build Release, run all unit tests, and publish self-contained apps
+        shell: pwsh
+        run: ./build.ps1 -Test -Publish
+
+      - name: Run OutputHost watchdog & Desktop smoke self-checks
+        shell: pwsh
+        run: |
+          ./verify-output.ps1
+          $p = Start-Process -FilePath './artifacts/Desktop/LaboPc.Desktop.exe' -ArgumentList '--self-check' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Desktop --self-check failed with exit code $($p.ExitCode)" }
+
+      - name: Package & publish portable GitHub Release ZIP on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $pkgName = "LaboPcDriver-$tag-win-x64"
+          $pkgRoot = Join-Path $env:RUNNER_TEMP $pkgName
+          $zipPath = Join-Path $env:RUNNER_TEMP "$pkgName.zip"
+
+          $destDesktop = Join-Path $pkgRoot 'artifacts\Desktop'
+          New-Item -ItemType Directory -Path $destDesktop -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $pkgRoot 'docs') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $pkgRoot 'profiles') -Force | Out-Null
+
+          Copy-Item -LiteralPath 'launch.cmd' -Destination "$pkgRoot\launch.cmd"
+          Copy-Item -LiteralPath 'README.md' -Destination "$pkgRoot\README.md"
+          Copy-Item -LiteralPath 'LICENSE' -Destination "$pkgRoot\LICENSE.txt"
+          Copy-Item -LiteralPath 'THIRD-PARTY-NOTICES.md' -Destination "$pkgRoot\THIRD-PARTY-NOTICES.md"
+          Copy-Item -LiteralPath 'docs\ETS2-PLAY-GUIDE.zh-CN.md' -Destination "$pkgRoot\docs\ETS2-PLAY-GUIDE.zh-CN.md"
+          Copy-Item -LiteralPath 'docs\ARCHITECTURE-AND-STATUS.md' -Destination "$pkgRoot\docs\ARCHITECTURE-AND-STATUS.md"
+          Copy-Item -LiteralPath 'profiles\ets2-mapping.default.json' -Destination "$pkgRoot\profiles\ets2-mapping.default.json"
+
+          Get-ChildItem -LiteralPath 'artifacts\Desktop' -Recurse | ForEach-Object {
+              if ($_.Extension -eq '.pdb') { return }
+              $fullBase = (Resolve-Path -LiteralPath 'artifacts\Desktop').Path + '\'
+              $rel = $_.FullName.Substring($fullBase.Length)
+              $dst = Join-Path $destDesktop $rel
+              if ($_.PSIsContainer) {
+                  New-Item -ItemType Directory -Path $dst -Force | Out-Null
+              } else {
+                  $parent = Split-Path -Parent $dst
+                  if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+                  Copy-Item -LiteralPath $_.FullName -Destination $dst -Force
+              }
+          }
+
+          foreach ($extra in @('OutputHost', 'Probe')) {
+              Get-ChildItem -Path "artifacts\$extra\LaboPc.$extra*" | Where-Object { $_.Extension -ne '.pdb' } | ForEach-Object {
+                  Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $destDesktop $_.Name) -Force
+              }
+          }
+
+          $deskProc = Start-Process -FilePath "$destDesktop\LaboPc.Desktop.exe" -ArgumentList '--self-check' -WorkingDirectory $pkgRoot -Wait -PassThru
+          if ($deskProc.ExitCode -ne 0) { throw "Isolated Desktop --self-check failed: $($deskProc.ExitCode)" }
+          & "$destDesktop\LaboPc.OutputHost.exe" --duration 1 | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated OutputHost smoke failed' }
+          & "$destDesktop\LaboPc.Probe.exe" help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated Probe smoke failed' }
+
+          Compress-Archive -Path $pkgRoot -DestinationPath $zipPath -CompressionLevel Optimal
+          $zipMb = [Math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 2)
+          $zipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
+
+          $notes = @"
+          ## Labo PC Driver $tag — 首个完整可玩开源版 / Playable Release
+
+          把原装 **Nintendo Labo Toy-Con 03（驾驶套件）** 纸板方向盘、脚踏板与飞机摇杆配合初代 **Switch Joy-Con**（零拆改、原装钥匙与插槽），通过 Windows 蓝牙合成为 **900° 三轴 + 32 键** 虚拟方向盘与驾驶舱中控台，开箱即玩 **《欧洲卡车模拟 2》(Euro Truck Simulator 2)**！
+
+          Turn your original **Nintendo Labo Toy-Con 03: Vehicle Kit** cardboard assemblies + original **Nintendo Switch Joy-Cons** into a **900° 3-axis + 32-button** DirectInput virtual wheel & truck cabin button-box on Windows 10/11 (zero physical mods required).
+
+          ---
+
+          ### 📦 普通玩家免安装使用方法 / Quick Start for Players (No .NET SDK Needed)
+          1. 安装 [BrunnerInnovation/vJoy v2.2.2.0](https://github.com/BrunnerInnovation/vJoy/releases/tag/v2.2.2.0)，打开 `Configure vJoy` 勾选 `X / Y / Rz` 轴并将按钮数设为 **`32`** 后点 `Apply`。
+          2. 下载下方附件 **`$pkgName.zip`** 并解压，Windows 蓝牙配对初代左右 Joy-Con 后双击 **`launch.cmd`** 即可启动（自带 `.NET 10` 运行时，无需安装编程环境）！
+          3. 首次运行点选 `pedal` 记录踏板松开/踩满，关闭欧卡 2 后在第 2 页点击 **“一键写入欧卡2配置”**，回第 1 页归中方向盘并点 **“启用驾驶输出 (Arm)”** 即可出发！
+
+          ### 🤖 AI 主导开发说明 / AI-Led Development
+          - 主力架构与完整可玩版实现 / Primary Architecture & Implementation: **`Gemini Carbon` (Thinking Effort / 思考强度: `Medium`)**
+          - 早期 P0 传感器通信与离线回放基线探索 / Early P0 Sensor & Replay Exploration: **GPT / Codex & Claude**
+
+          ### 🔐 校验信息 / Checksum
+          - `$pkgName.zip` (`$zipMb MB`)
+          - `SHA-256`: `$zipSha`
+          "@
+          $notesLines = ($notes -split "`r?`n") | ForEach-Object { $_ -replace '^\s{10}', '' }
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release_notes.md'
+          [System.IO.File]::WriteAllLines($notesFile, $notesLines, (New-Object System.Text.UTF8Encoding($false)))
+
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+              gh release edit $tag --draft=false --title "Labo PC Driver $tag — Playable Release (ETS2 900° + 32-Button)" --notes-file $notesFile
+              gh release upload $tag $zipPath --clobber
+          } else {
+              gh release create $tag $zipPath --title "Labo PC Driver $tag — Playable Release (ETS2 900° + 32-Button)" --notes-file $notesFile
+          }
