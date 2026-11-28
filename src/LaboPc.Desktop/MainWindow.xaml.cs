@@ -124,10 +124,19 @@ public partial class MainWindow : Window
         public long LastInputUs;
         public long FirstFrameUs;
         public long DisplayedFrame;
-        public string Side => Device.Side.ToString();
-        public string VisualIdentity => $"{(Session.BodyColorName is { } cn ? cn + " · " : "")}{KnownControllerStore.LedTextForRole(Role)}";
+        public string Side => UiLocalizer.TranslateSide(Device.Side.ToString(), CurrentUiIsEnglish);
+        public string VisualIdentity
+        {
+            get
+            {
+                var cn = UiLocalizer.TranslateColor(Session.BodyColorName, CurrentUiIsEnglish);
+                return $"{(cn is not null ? cn + " · " : "")}{KnownControllerStore.LedTextForRole(Role, CurrentUiIsEnglish)}";
+            }
+        }
         public string Mac => Session.Identity?.Mac ?? "—";
-        public string Status => Session.LastError ?? (InputAgeNumber > 600 ? "数据等待/过期" : $"已连接，校准 {Session.Calibration.Source}");
+        public string Status => Session.LastError ?? (InputAgeNumber > 600
+            ? (CurrentUiIsEnglish ? "Waiting / Stale" : "数据等待/过期")
+            : (CurrentUiIsEnglish ? $"Connected ({Session.Calibration.Source})" : $"已连接，校准 {Session.Calibration.Source}"));
         private double InputAgeNumber => LastInputUs == 0 ? double.PositiveInfinity : (MonotonicClock.NowUs - LastInputUs) / 1000.0;
         public string InputAge => double.IsInfinity(InputAgeNumber) ? "—" : InputAgeNumber.ToString("F0", CultureInfo.InvariantCulture);
         public string IrFps => ClusterFrame is { } cf && FirstFrameUs > 0
@@ -138,35 +147,79 @@ public partial class MainWindow : Window
             ? ((MonotonicClock.NowUs - cfa.ReceivedUs) / 1000.0).ToString("F0", CultureInfo.InvariantCulture)
             : Frame is null ? "—" : ((MonotonicClock.NowUs - Frame.FirstFragmentUs) / 1000.0).ToString("F0", CultureInfo.InvariantCulture);
         public long Dropped => Session.DroppedIrFrames;
-        public string Recording => Recorder is null ? "否" : Recorder.Error is null ? "是" : "失败";
+        public string Recording => Recorder is null
+            ? (CurrentUiIsEnglish ? "No" : "否")
+            : Recorder.Error is null
+                ? (CurrentUiIsEnglish ? "Yes" : "是")
+                : (CurrentUiIsEnglish ? "Err" : "失败");
     }
+
+    public static bool CurrentUiIsEnglish { get; private set; }
 
     private readonly ObservableCollection<SessionRow> rows = [];
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private readonly CancellationTokenSource closingToken = new();
+    private readonly bool isSelfCheckMode;
     private KnownControllerStore knownControllers = new();
+    private UiLang uiLang = UiLocalizer.DetectDefaultLanguage();
+    private bool suppressLanguageEvents;
     private Task? connecting;
     private bool closing;
     private bool closeComplete;
 
+    public bool IsEnglish => uiLang == UiLang.En;
+    private string Tr(string zh, string en) => IsEnglish ? en : zh;
+
     private static string KnownDevicesPath() => Path.Combine(ProjectRoot(), "profiles", "device-roles.json");
 
-    public MainWindow()
+    public MainWindow() : this(null, false) { }
+
+    public MainWindow(UiLang? forcedLang, bool isSelfCheck = false)
     {
+        isSelfCheckMode = isSelfCheck;
         InitializeComponent();
         knownControllers = KnownControllerStore.LoadOrDefault(KnownDevicesPath());
         SessionsGrid.ItemsSource = rows;
-        InitializeDrivingPanel();
+        InitializeDrivingPanel(forcedLang);
         timer.Tick += (_, _) => UpdateView();
         timer.Start();
         Loaded += (_, _) => { Scan(); RefreshVJoySummary(); };
         Closing += OnClosing;
-        Log("准备就绪。支持自动识别两只右手柄历史角色与外壳颜色（连接后 wheel=1号灯●○○○、pedal=2号灯○●○○、aux=3号灯○○●○；拿不准可点“闪灯震动识别”或直接点“一键连齐手柄”）。");
+        Log(Tr(
+            "准备就绪。支持自动识别两只右手柄历史角色与外壳颜色（连接后 wheel=1号灯●○○○、pedal=2号灯○●○○、aux=3号灯○○●○；拿不准可点“闪灯震动识别”或直接点“一键连齐手柄”）。",
+            "Ready. Automatically remembers controller roles & shell colors (wheel=LED1 ●○○○, pedal=LED2 ○●○○, aux=LED3 ○○●○; use 'Flash & Rumble' or 'Auto-Connect All')."));
         LoadPedalProfile();
         LoadAuxProfile();
     }
 
-    private SessionRow Selected => SessionsGrid.SelectedItem as SessionRow ?? throw new InvalidOperationException("请先在列表中选中一行已连接手柄。");
+    public void SwitchLanguageForSelfCheck(UiLang lang)
+    {
+        uiLang = lang;
+        CurrentUiIsEnglish = IsEnglish;
+        suppressLanguageEvents = true;
+        try { LanguagePicker.SelectedIndex = IsEnglish ? 1 : 0; }
+        finally { suppressLanguageEvents = false; }
+        ApplyUiLanguage();
+    }
+
+    private void LanguagePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (suppressLanguageEvents || LanguagePicker is null) return;
+        var next = LanguagePicker.SelectedIndex == 1 ? UiLang.En : UiLang.Zh;
+        if (next == uiLang && CurrentUiIsEnglish == (next == UiLang.En)) return;
+        uiLang = next;
+        CurrentUiIsEnglish = IsEnglish;
+        ApplyUiLanguage();
+        if (!isSelfCheckMode && IsLoaded)
+        {
+            SyncProfileFromUi();
+            try { drivingAggregator.Profile.Save(MappingProfilePath()); } catch { }
+            Log(Tr("界面已切换为简体中文（设置已记住）。", "UI language switched to English (preference saved)."));
+        }
+    }
+
+    private SessionRow Selected => SessionsGrid.SelectedItem as SessionRow
+        ?? throw new InvalidOperationException(Tr("请先在列表中选中一行已连接手柄。", "Please select a connected controller row in the table first."));
     private void Log(string message)
     {
         if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(() => Log(message)); return; }
@@ -217,24 +270,40 @@ public partial class MainWindow : Window
 
             if (connectedRow is not null)
             {
-                var colorPart = connectedRow.Session.BodyColorName is { } cn ? $"{cn} · " : "";
-                var tail = connectedRow.Mac.Length >= 4 ? $"尾号{connectedRow.Mac[^4..]}" : d.EffectiveShortId;
-                d.DisplayLabel = $"{d.Name} {numTag}【已连:{connectedRow.Role}】 [{colorPart}{tail}]";
+                var cn = UiLocalizer.TranslateColor(connectedRow.Session.BodyColorName, IsEnglish);
+                var colorPart = cn is not null ? $"{cn} · " : "";
+                var tail = connectedRow.Mac.Length >= 4
+                    ? (IsEnglish ? $"..{connectedRow.Mac[^4..]}" : $"尾号{connectedRow.Mac[^4..]}")
+                    : d.EffectiveShortId;
+                d.DisplayLabel = IsEnglish
+                    ? $"{d.Name} {numTag}[Connected:{connectedRow.Role}] [{colorPart}{tail}]"
+                    : $"{d.Name} {numTag}【已连:{connectedRow.Role}】 [{colorPart}{tail}]";
             }
             else if (match is not null)
             {
-                var colorPart = !string.IsNullOrEmpty(match.BodyColorName) ? $"{match.BodyColorName} · " : "";
-                var tail = match.Mac.Length >= 4 ? $"尾号{match.Mac[^4..]}" : d.EffectiveShortId;
-                d.DisplayLabel = $"{d.Name} {numTag}★记忆:{KnownControllerStore.RoleBadge(match.LastRole)} [{colorPart}{tail}]";
+                var cn = UiLocalizer.TranslateColor(match.BodyColorName, IsEnglish);
+                var colorPart = !string.IsNullOrEmpty(cn) ? $"{cn} · " : "";
+                var tail = match.Mac.Length >= 4
+                    ? (IsEnglish ? $"..{match.Mac[^4..]}" : $"尾号{match.Mac[^4..]}")
+                    : d.EffectiveShortId;
+                d.DisplayLabel = IsEnglish
+                    ? $"{d.Name} {numTag}★Saved:{KnownControllerStore.RoleBadge(match.LastRole, true)} [{colorPart}{tail}]"
+                    : $"{d.Name} {numTag}★记忆:{KnownControllerStore.RoleBadge(match.LastRole, false)} [{colorPart}{tail}]";
             }
             else if (isRight && rightTotal == 2 && (hasKnownWheel ^ hasKnownAux))
             {
-                var inferred = hasKnownWheel ? "aux 飞机摇杆" : "wheel 汽车方向盘";
-                d.DisplayLabel = $"{d.Name} {numTag}☆推断:{inferred} [{d.EffectiveShortId}]";
+                var inferred = hasKnownWheel
+                    ? Tr("aux 飞机摇杆", "aux Plane Console")
+                    : Tr("wheel 汽车方向盘", "wheel Car Wheel");
+                d.DisplayLabel = IsEnglish
+                    ? $"{d.Name} {numTag}☆Inferred:{inferred} [{d.EffectiveShortId}]"
+                    : $"{d.Name} {numTag}☆推断:{inferred} [{d.EffectiveShortId}]";
             }
             else if (d.Side == JoyConSide.Left)
             {
-                d.DisplayLabel = $"{d.Name} ☆pedal脚踏板 [{d.EffectiveShortId}]";
+                d.DisplayLabel = IsEnglish
+                    ? $"{d.Name} ☆pedal Foot Pedal [{d.EffectiveShortId}]"
+                    : $"{d.Name} ☆pedal脚踏板 [{d.EffectiveShortId}]";
             }
             else
             {
@@ -295,13 +364,17 @@ public partial class MainWindow : Window
                 ?? devices.FirstOrDefault();
             DevicePicker.SelectedItem = pick;
             Log(devices.Length == 0
-                ? "未发现已连接手柄：Windows 蓝牙配对后，按手柄任意键唤醒并点击扫描手柄。"
-                : $"发现 {devices.Length} 只初代 Joy-Con（已按历史角色/MAC尾号标注，拿不准两只右手柄可点“闪灯震动识别”或直接点“一键连齐手柄”）。");
+                ? Tr(
+                    "未发现已连接手柄：Windows 蓝牙配对后，按手柄任意键唤醒并点击扫描手柄。",
+                    "No paired Joy-Cons found: pair via Windows Bluetooth, press any button to wake, then click Scan.")
+                : Tr(
+                    $"发现 {devices.Length} 只初代 Joy-Con（已按历史角色/MAC尾号标注，拿不准两只右手柄可点“闪灯震动识别”或直接点“一键连齐手柄”）。",
+                    $"Found {devices.Length} Joy-Con(s) (labeled with saved roles & MAC tail; click 'Flash & Rumble' to tell two Right Joy-Cons apart or 'Auto-Connect All')."));
             return devices;
         }
         catch (Exception e)
         {
-            Log($"扫描失败：{e.GetBaseException().Message}");
+            Log(Tr($"扫描失败：{e.GetBaseException().Message}", $"Scan failed: {e.GetBaseException().Message}"));
             return [];
         }
     }
@@ -312,12 +385,14 @@ public partial class MainWindow : Window
         try
         {
             var dev = DevicePicker.SelectedItem as JoyConDevice
-                ?? throw new InvalidOperationException("请先扫描并在下拉框选中要识别的手柄。");
+                ?? throw new InvalidOperationException(Tr("请先扫描并在下拉框选中要识别的手柄。", "Scan and select a Joy-Con in the dropdown first."));
             var existing = rows.FirstOrDefault(r => r.Device.Path == dev.Path);
             if (existing is not null)
             {
                 await existing.Session.FlashAndRumbleIdentifyAsync(closingToken.Token);
-                Log($"已向【{existing.Role}】({existing.VisualIdentity}，MAC {existing.Mac}) 发送闪灯+轻震信号！");
+                Log(Tr(
+                    $"已向【{existing.Role}】({existing.VisualIdentity}，MAC {existing.Mac}) 发送闪灯+轻震信号！",
+                    $"Sent Flash & Rumble pulse to [{existing.Role}] ({existing.VisualIdentity}, MAC {existing.Mac})!"));
             }
             else
             {
@@ -325,10 +400,12 @@ public partial class MainWindow : Window
                 var roleHint = SuggestRoleForDevice(dev, all) ?? "wheel";
                 var mask = KnownControllerStore.LedMaskForRole(roleHint);
                 await Task.Run(() => HidTransport.PulseIdentifyAsync(dev, mask, closingToken.Token), closingToken.Token);
-                Log($"已向选中手柄【{dev}】发送闪灯+轻震识别信号，请看手里或纸板槽里哪只手柄刚震动闪灯！");
+                Log(Tr(
+                    $"已向选中手柄【{dev}】发送闪灯+轻震识别信号，请看手里或纸板槽里哪只手柄刚震动闪灯！",
+                    $"Sent Flash & Rumble identify signal to [{dev}] — check which Joy-Con just buzzed and flashed!"));
             }
         }
-        catch (Exception ex) { Log($"识别手柄失败：{ex.GetBaseException().Message}"); }
+        catch (Exception ex) { Log(Tr($"识别手柄失败：{ex.GetBaseException().Message}", $"Identify failed: {ex.GetBaseException().Message}")); }
         finally { IdentifyButton.IsEnabled = true; }
     }
 
@@ -370,7 +447,9 @@ public partial class MainWindow : Window
 
                 if (candidate is null)
                 {
-                    Log($"一键连接提示：未找到可用的 {targetRole} 手柄，请按该手柄任意键唤醒后再点一次。");
+                    Log(Tr(
+                        $"一键连接提示：未找到可用的 {targetRole} 手柄，请按该手柄任意键唤醒后再点一次。",
+                        $"Auto-Connect: no available Joy-Con found for '{targetRole}'. Press any button on it to wake and try again."));
                     continue;
                 }
 
@@ -390,7 +469,11 @@ public partial class MainWindow : Window
         if (connecting is { IsCompleted: false }) return;
         var device = DevicePicker.SelectedItem as JoyConDevice;
         var role = (RolePicker.SelectedItem as ComboBoxItem)?.Content?.ToString();
-        if (device is null || string.IsNullOrEmpty(role)) { Log("请先扫描并选择手柄与角色。"); return; }
+        if (device is null || string.IsNullOrEmpty(role))
+        {
+            Log(Tr("请先扫描并选择手柄与角色。", "Please scan and select a controller and role first."));
+            return;
+        }
         connecting = ConnectDeviceAsync(device, role);
         await connecting;
     }
@@ -417,10 +500,14 @@ public partial class MainWindow : Window
         ConnectButton.IsEnabled = false;
         try
         {
-            if (rows.Any(r => r.Device.Path == device.Path)) throw new InvalidOperationException("该手柄已经连接。");
-            if (rows.Any(r => r.Role == role)) throw new InvalidOperationException($"角色 {role} 已被使用。");
-            if ((role is "wheel" or "aux") && device.Side != JoyConSide.Right) throw new InvalidOperationException("汽车/飞机原装钥匙必须使用右 Joy-Con (R)。");
-            if (role == "pedal" && device.Side != JoyConSide.Left) throw new InvalidOperationException("原装踏板必须使用左 Joy-Con (L)。");
+            if (rows.Any(r => r.Device.Path == device.Path))
+                throw new InvalidOperationException(Tr("该手柄已经连接。", "This Joy-Con is already connected."));
+            if (rows.Any(r => r.Role == role))
+                throw new InvalidOperationException(Tr($"角色 {role} 已被使用。", $"Role '{role}' is already assigned."));
+            if ((role is "wheel" or "aux") && device.Side != JoyConSide.Right)
+                throw new InvalidOperationException(Tr("汽车/飞机原装钥匙必须使用右 Joy-Con (R)。", "Car Wheel and Plane slots require a Right Joy-Con (R)."));
+            if (role == "pedal" && device.Side != JoyConSide.Left)
+                throw new InvalidOperationException(Tr("原装踏板必须使用左 Joy-Con (L)。", "The Foot Pedal slot requires a Left Joy-Con (L)."));
             IrSettings? settings = role switch
             {
                 "wheel" or "probe" when IrEnabled.IsChecked == true && device.Side == JoyConSide.Right => BuildSelectedIrSettings(),
@@ -428,7 +515,7 @@ public partial class MainWindow : Window
                 _ => null
             };
             settings?.Validate();
-            Log($"正在连接 {device.Name}，分配角色 {role}…");
+            Log(Tr($"正在连接 {device.Name}，分配角色 {role}…", $"Connecting {device.Name} as '{role}'…"));
             session = await Task.Run(() => new JoyConSession(device), closingToken.Token);
             var row = new SessionRow { Role = role, Device = device, Session = session };
             row.CarDecoder.UpdateConfig(drivingAggregator.Profile.ToMechanismConfig());
@@ -491,7 +578,9 @@ public partial class MainWindow : Window
                                     {
                                         row.AuxAutoResumed = true;
                                         row.AuxGesture.Reset();
-                                        Log("飞机摇杆 (aux) 已检测到自然静止（含纸板前倾自适应）并自动完成换挡零位恢复！");
+                                        Log(Tr(
+                                            "飞机摇杆 (aux) 已检测到自然静止（含纸板前倾自适应）并自动完成换挡零位恢复！",
+                                            "Plane Stick (aux) detected natural rest (with sag compensation) and auto-resumed shifter neutral!"));
                                     }
                                 }
                                 catch { row.AuxAutoResumed = true; }
@@ -527,7 +616,9 @@ public partial class MainWindow : Window
                                 {
                                     row.CarDecoder.CalibrateNeutral();
                                     row.ReCenterChordSinceUs = time + 5_000_000;
-                                    Log("已通过手柄组合键 (长按 R+ZR) 完成游戏内免切屏方向盘重归中与机关零位校准！");
+                                    Log(Tr(
+                                        "已通过手柄组合键 (长按 R+ZR) 完成游戏内免切屏方向盘重归中与机关零位校准！",
+                                        "In-game chord (hold R+ZR) recentered the wheel and calibrated Car mechanism neutral!"));
                                 }
                             }
                         }
@@ -600,7 +691,7 @@ public partial class MainWindow : Window
                     }
                 }
             };
-            session.Fault += error => Log($"{role} 故障：{error}");
+            session.Fault += error => Log(Tr($"{role} 故障：{error}", $"{role} fault: {error}"));
             var ledMask = KnownControllerStore.LedMaskForRole(role);
             await session.InitializeAsync(settings, closingToken.Token, ledMask);
             knownControllers.Remember(device, session.Identity?.Mac, role, session.BodyColorName, session.BodyColorHex);
@@ -613,14 +704,20 @@ public partial class MainWindow : Window
             }
             AdvanceRoleSuggestion(role);
             var irDesc = settings is null
-                ? "纯IMU低延迟模式"
+                ? Tr("纯IMU低延迟模式", "Low-latency IMU-only mode")
                 : settings.Mode == IrCaptureMode.Clustering
-                    ? $"320×240 片上硬件聚类模式 (曝光{settings.ExposureUs}μs/增益{settings.Gain}/LED{settings.LedIntensity}/门槛{settings.MinClusterIntensity})"
-                    : $"{settings.Width}×{settings.Height} 灰度图IR模式 (曝光{settings.ExposureUs}μs/增益{settings.Gain}/LED{settings.LedIntensity})";
-            Log($"{role} 已连接 ({row.VisualIdentity}，MAC {session.Identity?.Mac}，固件 {session.Identity?.Firmware})；{irDesc}。");
+                    ? Tr(
+                        $"320×240 片上硬件聚类模式 (曝光{settings.ExposureUs}μs/增益{settings.Gain}/LED{settings.LedIntensity}/门槛{settings.MinClusterIntensity})",
+                        $"320×240 On-Chip IR Clustering (Exp {settings.ExposureUs}μs / Gain {settings.Gain} / LED {settings.LedIntensity} / MinInt {settings.MinClusterIntensity})")
+                    : Tr(
+                        $"{settings.Width}×{settings.Height} 灰度图IR模式 (曝光{settings.ExposureUs}μs/增益{settings.Gain}/LED{settings.LedIntensity})",
+                        $"{settings.Width}×{settings.Height} Grayscale IR Mode (Exp {settings.ExposureUs}μs / Gain {settings.Gain} / LED {settings.LedIntensity})");
+            Log(Tr(
+                $"{role} 已连接 ({row.VisualIdentity}，MAC {session.Identity?.Mac}，固件 {session.Identity?.Firmware})；{irDesc}。",
+                $"{role} connected ({row.VisualIdentity}, MAC {session.Identity?.Mac}, FW {session.Identity?.Firmware}); {irDesc}."));
             session = null;
         }
-        catch (Exception e) { if (!closing) Log($"连接失败：{e.GetBaseException().Message}"); }
+        catch (Exception e) { if (!closing) Log(Tr($"连接失败：{e.GetBaseException().Message}", $"Connection failed: {e.GetBaseException().Message}")); }
         finally
         {
             if (session is not null) await session.DisposeAsync();
@@ -675,7 +772,7 @@ public partial class MainWindow : Window
     {
         await row.Session.DisposeAsync();
         if (row.Recorder is not null) { await row.Recorder.DisposeAsync(); row.Recorder = null; }
-        Log($"{row.Role} 已断开。");
+        Log(Tr($"{row.Role} 已断开。", $"{row.Role} disconnected."));
     }
 
     private void Record_Click(object sender, RoutedEventArgs e)
@@ -683,12 +780,12 @@ public partial class MainWindow : Window
         try
         {
             var row = Selected;
-            if (!row.Session.Ready) throw new InvalidOperationException("手柄未就绪。");
-            if (row.Recorder is not null) throw new InvalidOperationException("已在记录。");
+            if (!row.Session.Ready) throw new InvalidOperationException(Tr("手柄未就绪。", "Controller session is not ready."));
+            if (row.Recorder is not null) throw new InvalidOperationException(Tr("已在记录。", "Already recording."));
             row.Recorder = new SessionRecorder(Path.Combine(ProjectRoot(), "recordings"), row.Role, row.Session);
             RecordingPath.Text = row.Recorder.DirectoryPath;
             row.Recorder.Label("capture-start");
-            Log($"开始记录 {row.Role}：{row.Recorder.DirectoryPath}");
+            Log(Tr($"开始记录 {row.Role}：{row.Recorder.DirectoryPath}", $"Recording {row.Role}: {row.Recorder.DirectoryPath}"));
         }
         catch (Exception ex) { Log(ex.GetBaseException().Message); }
     }
@@ -698,10 +795,10 @@ public partial class MainWindow : Window
         try
         {
             var row = Selected;
-            var recorder = row.Recorder ?? throw new InvalidOperationException("当前手柄没有正在进行的记录。");
+            var recorder = row.Recorder ?? throw new InvalidOperationException(Tr("当前手柄没有正在进行的记录。", "Selected controller is not currently recording."));
             row.Recorder = null;
             recorder.Label("capture-stop"); await recorder.DisposeAsync();
-            Log($"记录已保存：{recorder.DirectoryPath}");
+            Log(Tr($"记录已保存：{recorder.DirectoryPath}", $"Recording saved: {recorder.DirectoryPath}"));
         }
         catch (Exception ex) { Log(ex.GetBaseException().Message); }
     }
@@ -711,10 +808,10 @@ public partial class MainWindow : Window
         try
         {
             var active = rows.Where(r => r.Recorder is not null).ToArray();
-            if (active.Length == 0) throw new InvalidOperationException("请先开始记录。");
+            if (active.Length == 0) throw new InvalidOperationException(Tr("请先开始记录。", "Start recording first."));
             var labelTimeUs = MonotonicClock.NowUs;
             foreach (var row in active) row.Recorder!.LabelAt(LabelPicker.Text, labelTimeUs);
-            Log($"已标记 {LabelPicker.Text}，记录设备数 {active.Length}");
+            Log(Tr($"已标记 {LabelPicker.Text}，记录设备数 {active.Length}", $"Labeled '{LabelPicker.Text}' across {active.Length} recording session(s)."));
         }
         catch (Exception ex) { Log(ex.GetBaseException().Message); }
     }
@@ -723,11 +820,12 @@ public partial class MainWindow : Window
     {
         try
         {
-            var row = rows.FirstOrDefault(r => r.Role == "wheel") ?? throw new InvalidOperationException("请先连接 wheel 角色的右手柄。");
+            var row = rows.FirstOrDefault(r => r.Role == "wheel")
+                ?? throw new InvalidOperationException(Tr("请先连接 wheel 角色的右手柄。", "Connect a Right Joy-Con as 'wheel' first."));
             var input = Volatile.Read(ref row.Latest);
             var sourceUs = Interlocked.Read(ref row.LastInputUs);
             if (input?.Imu.Length is not > 0 || MonotonicClock.NowUs - sourceUs > 600_000)
-                throw new InvalidOperationException("当前没有新鲜的 wheel IMU 数据，请按手柄键唤醒或重连。");
+                throw new InvalidOperationException(Tr("当前没有新鲜的 wheel IMU 数据，请按手柄键唤醒或重连。", "No fresh wheel IMU packet — press a button on the wheel Joy-Con to wake it or reconnect."));
             WheelTracking result;
             lock (row.WheelGate)
             {
@@ -742,9 +840,11 @@ public partial class MainWindow : Window
                     result = row.WheelTracker.CenterAt(imu.AccelerationG, sourceUs, imu.GyroDps.X, input.Timer);
                 }
             }
-            if (!result.Valid) throw new InvalidOperationException("无法归中：请将方向盘扶正静止半秒后再点归中。");
+            if (!result.Valid) throw new InvalidOperationException(Tr("无法归中：请将方向盘扶正静止半秒后再点归中。", "Cannot center: hold the steering wheel steady for 0.5s and click Center Wheel again."));
             row.Recorder?.Label("wheel-preview-centered");
-            Log("方向盘已归中（软件总转向范围 900°，支持正反双面插入与多圈追踪）。");
+            Log(Tr(
+                "方向盘已归中（软件总转向范围 900°，支持正反双面插入与多圈追踪）。",
+                "Steering wheel centered (900° multi-turn fusion active, reversible key orientation supported)."));
         }
         catch (Exception ex) { Log(ex.GetBaseException().Message); }
     }
@@ -757,7 +857,7 @@ public partial class MainWindow : Window
             RefreshVJoySummary();
             Log(JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception ex) { Log($"vJoy诊断：{ex.GetBaseException().Message}"); }
+        catch (Exception ex) { Log(Tr($"vJoy诊断：{ex.GetBaseException().Message}", $"vJoy check: {ex.GetBaseException().Message}")); }
     }
 
     private void UpdateView()
@@ -771,10 +871,17 @@ public partial class MainWindow : Window
             WheelTracking wheel;
             lock (wheelRow.WheelGate) wheel = wheelRow.WheelTracker.CheckFresh(MonotonicClock.NowUs);
             WheelPreview.Text = wheel.Valid
-                ? FormattableString.Invariant($"方向盘就绪：相对角度 {wheel.RelativeDegrees,+6:F1}°  转向轴X {wheel.Steering,+6:F3} (900°跨圈融合)")
-                : $"方向盘待归中：{wheel.Reason}";
+                ? (IsEnglish
+                    ? FormattableString.Invariant($"Wheel Ready: Angle {wheel.RelativeDegrees,+6:F1}°  Axis X {wheel.Steering,+6:F3} (900° Multi-Turn)")
+                    : FormattableString.Invariant($"方向盘就绪：相对角度 {wheel.RelativeDegrees,+6:F1}°  转向轴X {wheel.Steering,+6:F3} (900°跨圈融合)"))
+                : Tr($"方向盘待归中：{wheel.Reason}", $"Wheel awaiting center: {wheel.Reason}");
         }
-        else WheelPreview.Text = "方向盘未连接：请扫描并连接右 Joy-Con 为 wheel 角色";
+        else
+        {
+            WheelPreview.Text = Tr(
+                "方向盘未连接：请扫描并连接右 Joy-Con 为 wheel 角色",
+                "Wheel disconnected: scan and connect a Right Joy-Con as 'wheel'");
+        }
 
         if (SessionsGrid.SelectedItem is not SessionRow row)
         {
@@ -791,7 +898,9 @@ public partial class MainWindow : Window
             var xy = Math.Atan2(g.Y, g.X) * 180 / Math.PI;
             var xz = Math.Atan2(g.Z, g.X) * 180 / Math.PI;
             var yz = Math.Atan2(g.Z, g.Y) * 180 / Math.PI;
-            SensorText.Text = FormattableString.Invariant($"加速度 g\nX {g.X,8:F3}  Y {g.Y,8:F3}  Z {g.Z,8:F3}\n\n角速度 °/s\nX {imu.GyroDps.X,8:F2} Y {imu.GyroDps.Y,8:F2} Z {imu.GyroDps.Z,8:F2}\n\n重力相位角 °\nXY {xy:F1}  XZ {xz:F1}  YZ {yz:F1}\n\n按钮 0x{report.Buttons:X6}  摇杆原值 {report.StickX}/{report.StickY}\n电量等级 {report.BatteryLevel}/4  校准 {row.Session.Calibration.Source}");
+            SensorText.Text = IsEnglish
+                ? FormattableString.Invariant($"Acceleration (g)\nX {g.X,8:F3}  Y {g.Y,8:F3}  Z {g.Z,8:F3}\n\nAngular Velocity (°/s)\nX {imu.GyroDps.X,8:F2} Y {imu.GyroDps.Y,8:F2} Z {imu.GyroDps.Z,8:F2}\n\nGravity Phase (°)\nXY {xy:F1}  XZ {xz:F1}  YZ {yz:F1}\n\nButtons 0x{report.Buttons:X6}  Raw Stick {report.StickX}/{report.StickY}\nBattery {report.BatteryLevel}/4  Calib {row.Session.Calibration.Source}")
+                : FormattableString.Invariant($"加速度 g\nX {g.X,8:F3}  Y {g.Y,8:F3}  Z {g.Z,8:F3}\n\n角速度 °/s\nX {imu.GyroDps.X,8:F2} Y {imu.GyroDps.Y,8:F2} Z {imu.GyroDps.Z,8:F2}\n\n重力相位角 °\nXY {xy:F1}  XZ {xz:F1}  YZ {yz:F1}\n\n按钮 0x{report.Buttons:X6}  摇杆原值 {report.StickX}/{report.StickY}\n电量等级 {report.BatteryLevel}/4  校准 {row.Session.Calibration.Source}");
         }
         var displayRow = (row.ClusterFrame is not null || row.Frame is not null) ? row : wheelRow;
         IrFrame? frame = null;
@@ -831,9 +940,9 @@ public partial class MainWindow : Window
             await ShutdownDrivingOutputAsync();
             if (connecting is not null) await connecting;
             foreach (var row in rows.ToArray())
-                try { await DisconnectAsync(row); } catch (Exception ex) { Log($"关闭 {row.Role} 时记录错误：{ex.GetBaseException().Message}"); }
+                try { await DisconnectAsync(row); } catch (Exception ex) { Log(Tr($"关闭 {row.Role} 时记录错误：{ex.GetBaseException().Message}", $"Error closing {row.Role}: {ex.GetBaseException().Message}")); }
         }
-        catch (Exception ex) { Log($"关闭时记录错误：{ex.GetBaseException().Message}"); }
+        catch (Exception ex) { Log(Tr($"关闭时记录错误：{ex.GetBaseException().Message}", $"Error during shutdown: {ex.GetBaseException().Message}")); }
         finally { closeComplete = true; closingToken.Dispose(); _ = Dispatcher.BeginInvoke(new Action(Close)); }
     }
 

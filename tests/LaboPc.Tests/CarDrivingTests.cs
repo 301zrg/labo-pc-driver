@@ -1051,4 +1051,64 @@ public sealed class CarDrivingTests
         var snapRev = agg.BuildSnapshot(tReverse, w with { SourceUs = tReverse }, 0, tReverse, p with { SourceUs = tReverse }, 0, tReverse, null, null, 0, tReverse, cHold with { SourceUs = tReverse }, false).Snapshot;
         Assert.Equal(1.0, snapRev.Brake, 5);
     }
+
+    [Fact]
+    public void BilingualActionCatalogReadinessConflictsAndProfileUiLanguageRoundTrip()
+    {
+        var profile = ControllerMappingProfile.CreateDefaultEts2();
+        Assert.Equal(33, profile.Bindings.Count);
+
+        // Every default binding has non-empty, distinct Chinese & English names and ETS2 descriptions
+        foreach (var b in profile.Bindings)
+        {
+            var txt = ControllerMappingProfile.GetActionText(b.ActionId);
+            Assert.False(string.IsNullOrWhiteSpace(txt.ZhName), $"Missing ZhName for {b.ActionId}");
+            Assert.False(string.IsNullOrWhiteSpace(txt.EnName), $"Missing EnName for {b.ActionId}");
+            Assert.False(string.IsNullOrWhiteSpace(txt.ZhFunction), $"Missing ZhFunction for {b.ActionId}");
+            Assert.False(string.IsNullOrWhiteSpace(txt.EnFunction), $"Missing EnFunction for {b.ActionId}");
+            Assert.NotEqual(txt.ZhName, txt.EnName);
+            Assert.NotEqual(txt.ZhFunction, txt.EnFunction);
+        }
+
+        // Conflict formatting supports both Chinese and English
+        profile.Bindings[2] = profile.Bindings[2] with { VJoyButton = 1 }; // collide with wheel.key.R (B1)
+        var zhConflicts = profile.FindConflicts(english: false);
+        var enConflicts = profile.FindConflicts(english: true);
+        Assert.Single(zhConflicts);
+        Assert.Single(enConflicts);
+        Assert.Contains("同时被分配给", zhConflicts[0]);
+        Assert.Contains("vJoy Button 1 is assigned to multiple actions", enConflicts[0]);
+        Assert.Contains("Car Key Top Button (R)", enConflicts[0]);
+
+        // English readiness & arming messages
+        var agg = DrivingControllerAggregator.CreateForDriving(profile);
+        var missingWheelEn = agg.CheckReadiness(default, default, null, CarMechanismFrameState.Empty(), 1_000_000, requireNeutral: true, english: true);
+        Assert.False(missingWheelEn.Ready);
+        Assert.Contains("Connect Right Joy-Con as 'wheel'", missingWheelEn.Reason);
+
+        var wOk = new WheelTracking(true, 0, 0, 0, 1_000_000, "centered");
+        var pOk = new PedalTracking(true, 0, 0, 1_000_000, "released");
+        var cOk = new CarMechanismFrameState(1_000_000, true, "Locked", 0, false, false, false, false, 0, false, false, 0, KnobStep.None, 0, false, false, 0, KnobStep.None, 0, 43);
+        var readyEn = agg.CheckReadiness(wOk, pOk, null, cOk, 1_000_000, requireNeutral: true, english: true);
+        Assert.True(readyEn.Ready);
+        Assert.Contains("3-Controller Ready", readyEn.Reason);
+
+        var armEn = agg.TryArm(wOk, pOk, null, cOk, 1_000_000, english: true);
+        Assert.True(armEn.Ok);
+        Assert.Contains("Armed", armEn.Message);
+
+        // UiLanguage persists cleanly across JSON save/load
+        var tmpFile = Path.Combine(Path.GetTempPath(), $"labo-lang-test-{Guid.NewGuid():N}.json");
+        try
+        {
+            profile.UiLanguage = "en";
+            profile.Save(tmpFile);
+            var reloaded = ControllerMappingProfile.LoadOrDefault(tmpFile);
+            Assert.Equal("en", reloaded.UiLanguage);
+        }
+        finally
+        {
+            if (File.Exists(tmpFile)) File.Delete(tmpFile);
+        }
+    }
 }

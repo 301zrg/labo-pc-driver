@@ -37,6 +37,7 @@ public sealed class ControllerMappingProfile
     };
 
     public int Version { get; set; } = 1;
+    public string? UiLanguage { get; set; }
     public ControllerSetupMode SetupMode { get; set; } = ControllerSetupMode.ThreeController;
     public TwoControllerBrakeMode TwoControllerBrake { get; set; } = TwoControllerBrakeMode.CarSideLeverHold;
     public Ets2TransmissionOption Transmission { get; set; } = Ets2TransmissionOption.SimpleAutomatic;
@@ -47,6 +48,181 @@ public sealed class ControllerMappingProfile
     public bool LeftKnobSinglePulseFallback { get; set; }
     public bool RightKnobSinglePulseFallback { get; set; } = true;
     public List<LogicalBinding> Bindings { get; set; } = [];
+
+    public static (string ZhName, string EnName, string ZhFunction, string EnFunction) GetActionText(string actionId) => actionId switch
+    {
+        "car.sideLever" => (
+            "A 左侧独立拨杆 (刹车兼倒车杆)",
+            "A Left Side Lever (Brake & Reverse)",
+            "已直接驱动刹车/倒车轴 Rz (下拨刹停·摁住自动转倒车·拨回即停)",
+            "Drives Brake/Reverse axis Rz directly (pull down to brake, hold to auto-reverse, flip up to release)"),
+        "wheel.key.R" => (
+            "汽车钥匙 顶部键 (R)",
+            "Car Key Top Button (R)",
+            "电喇叭 (按住，H)",
+            "Electric Horn (Hold, H)"),
+        "car.leftPaddle" => (
+            "C 汽车左上拨杆",
+            "C Car Left Top Paddle",
+            "左转向灯 ([)",
+            "Left Turn Indicator ([)"),
+        "car.rightPaddle" => (
+            "D 汽车右上拨杆",
+            "D Car Right Top Paddle",
+            "右转向灯 (])",
+            "Right Turn Indicator (])"),
+        "pedal.key.Minus" => (
+            "踏板左手柄 减号键 (-)",
+            "Pedal Left Joy-Con Minus (-)",
+            "车顶警示旋转灯 (O)",
+            "Roof Beacon Toggle (O)"),
+        "car.leftKnob.cw" => (
+            "E 汽车左旋钮正转",
+            "E Car Left Knob CW",
+            "雨刷升档 / 切换 (P)",
+            "Wipers Speed Up / Cycle (P)"),
+        "car.rightKnob.cw" => (
+            "F 汽车右旋钮正转 (含容错)",
+            "F Car Right Knob CW (Fallback)",
+            "灯光模式循环 (示廓/近光，L)",
+            "Light Modes Cycle (Parking/Low Beam, L)"),
+        "aux.shift.up" => (
+            "飞机摇杆 向右拨",
+            "Plane Stick Tilt Right",
+            "挂前进D挡 / 升挡 (Left Shift)",
+            "Shift Up / Drive D (Left Shift)"),
+        "aux.shift.down" => (
+            "飞机摇杆 向左拨",
+            "Plane Stick Tilt Left",
+            "挂空挡N·倒车R挡 / 降挡 (Left Ctrl)",
+            "Shift Down / Neutral N · Reverse R (Left Ctrl)"),
+        "car.leftKnob.ccw" => (
+            "E 汽车左旋钮反转",
+            "E Car Left Knob CCW",
+            "雨刷降档",
+            "Wipers Speed Down"),
+        "car.rightKnob.ccw" => (
+            "F 汽车右旋钮反转",
+            "F Car Right Knob CCW",
+            "远光灯切换 (K)",
+            "High Beam Headlights Toggle (K)"),
+        "car.pull" => (
+            "B 汽车右侧拉手",
+            "B Car Right Pull-Cord",
+            "引擎点火 / 熄火 (拉一下启动·再拉熄火，E)",
+            "Engine Start / Stop (Pull to toggle, E)"),
+        "wheel.key.ZR" => (
+            "汽车钥匙 肩键 (ZR)",
+            "Car Key Shoulder (ZR)",
+            "驾驶室视角一键回正 (Num 5)",
+            "Interior Camera Recenter (Num 5)"),
+        "aux.key.R" => (
+            "飞机钥匙 顶部键 (R)",
+            "Plane Key Top Button (R)",
+            "定速巡航开关 (C)",
+            "Cruise Control Toggle (C)"),
+        "pedal.key.ZL" => (
+            "踏板左手柄 肩键 (ZL)",
+            "Pedal Left Joy-Con Shoulder (ZL)",
+            "世界大地图 (M)",
+            "World Map Toggle (M)"),
+        "aux.plane.trigger" => (
+            "飞机摇杆 前扳机 (射击键)",
+            "Plane Stick Front Trigger (Fire)",
+            "升降提升桥 (U)",
+            "Lift / Drop Tag Axle (U)"),
+        "aux.key.B" => (
+            "飞机钥匙 B键 (下)",
+            "Plane Key B Button (Bottom)",
+            "驻车手刹开关 (Space)",
+            "Parking Brake Toggle (Space)"),
+        "aux.key.A" => (
+            "飞机钥匙 A键 (右)",
+            "Plane Key A Button (Right)",
+            "确认互动：加油/交货/收费站 (Enter)",
+            "Activate / Confirm: Fuel, Freight, Toll (Enter)"),
+        "aux.key.X" => (
+            "飞机钥匙 X键 (上)",
+            "Plane Key X Button (Top)",
+            "挂车连接 / 脱钩 (T)",
+            "Trailer Attach / Detach (T)"),
+        "aux.key.Y" => (
+            "飞机钥匙 Y键 (左)",
+            "Plane Key Y Button (Left)",
+            "双闪危险报警灯 (F)",
+            "Hazard Warning Flashers (F)"),
+        "aux.key.ZR" => (
+            "飞机钥匙 肩键 (ZR)",
+            "Plane Key Shoulder (ZR)",
+            "发动机制动 (按住长下坡控速，B)",
+            "Engine Brake (Hold on downhill, B)"),
+        "aux.key.Plus" => (
+            "飞机钥匙 加号键 (+)",
+            "Plane Key Plus (+)",
+            "导航顾问地图缩放切换 (F5)",
+            "Route Advisor Map Zoom Cycle (F5)"),
+        "aux.key.Home" => (
+            "飞机钥匙 Home键",
+            "Plane Key Home Button",
+            "差速锁开关 (泥地脱困，V)",
+            "Differential Lock Toggle (V)"),
+        "aux.stick.left" => (
+            "飞机钥匙 摇杆左推",
+            "Plane Key Stick Left",
+            "向左转头看路口 (按住，Num /)",
+            "Look Left at Intersection (Hold, Num /)"),
+        "aux.stick.right" => (
+            "飞机钥匙 摇杆右推",
+            "Plane Key Stick Right",
+            "向右转头看右后视镜 (按住，Num *)",
+            "Look Right at Mirror (Hold, Num *)"),
+        "aux.key.Stick" => (
+            "飞机钥匙 摇杆按下 (R3)",
+            "Plane Key Stick Press (R3)",
+            "驾驶室视角一键回正 (Num 5)",
+            "Interior Camera Recenter (Num 5)"),
+        "aux.stick.up" => (
+            "飞机钥匙 摇杆上推",
+            "Plane Key Stick Up",
+            "定速巡航提速 +5 km/h",
+            "Cruise Control Speed +5 km/h"),
+        "aux.stick.down" => (
+            "飞机钥匙 摇杆下推",
+            "Plane Key Stick Down",
+            "定速巡航减速 -5 km/h",
+            "Cruise Control Speed -5 km/h"),
+        "wheel.key.X" => (
+            "汽车钥匙 X键",
+            "Car Key X Button",
+            "气喇叭 (按住，N)",
+            "Air Horn (Hold, N)"),
+        "wheel.key.Y" => (
+            "汽车钥匙 Y键",
+            "Car Key Y Button",
+            "远光闪灯 / 超车提示 (按住，J)",
+            "Light Horn / Flash High Beam (Hold, J)"),
+        "wheel.key.A" => (
+            "汽车钥匙 A键",
+            "Car Key A Button",
+            "车载仪表盘行车电脑翻页 (I)",
+            "Dashboard Info Display Cycle (I)"),
+        "wheel.key.B" => (
+            "汽车钥匙 B键",
+            "Car Key B Button",
+            "车内 / 车外跟车视角切换 (9)",
+            "Interior / Chase Camera Toggle (9)"),
+        "wheel.key.Plus" => (
+            "汽车钥匙 加号键 (+)",
+            "Car Key Plus (+)",
+            "暂停菜单 (Esc)",
+            "Pause Menu (Esc)"),
+        "wheel.key.Home" => ("汽车钥匙 Home键", "Car Key Home Button", "自定义功能", "Custom Action"),
+        "wheel.key.Stick" => ("汽车钥匙 摇杆按下 (R3)", "Car Key Stick Press (R3)", "自定义功能", "Custom Action"),
+        "pedal.key.L" => ("踏板左手柄 顶部键 (L)", "Pedal Left Joy-Con Top (L)", "自定义功能", "Custom Action"),
+        "pedal.key.Capture" => ("踏板左手柄 截图键", "Pedal Left Joy-Con Capture", "截图 / 自定义", "Screenshot / Custom"),
+        "pedal.key.Stick" => ("踏板左手柄 摇杆按下 (L3)", "Pedal Left Joy-Con Stick Press (L3)", "自定义功能", "Custom Action"),
+        _ => (actionId, actionId, "", "")
+    };
 
     public static ControllerMappingProfile CreateDefaultEts2() => new()
     {
@@ -108,13 +284,24 @@ public sealed class ControllerMappingProfile
         LeftKnobSinglePulseFallback: LeftKnobSinglePulseFallback,
         RightKnobSinglePulseFallback: RightKnobSinglePulseFallback);
 
-    public IReadOnlyList<string> FindConflicts()
+    public IReadOnlyList<string> FindConflicts(bool english = false)
     {
+        var sep = english ? ", " : "、";
         var duplicates = Bindings
             .Where(b => b.VJoyButton > 0)
             .GroupBy(b => b.VJoyButton)
             .Where(g => g.Count() > 1)
-            .Select(g => $"vJoy 按钮 {g.Key} 同时被分配给：{string.Join("、", g.Select(x => x.DisplayName))}")
+            .Select(g =>
+            {
+                var names = string.Join(sep, g.Select(x =>
+                {
+                    var t = GetActionText(x.ActionId);
+                    return english ? t.EnName : x.DisplayName;
+                }));
+                return english
+                    ? $"vJoy Button {g.Key} is assigned to multiple actions: {names}"
+                    : $"vJoy 按钮 {g.Key} 同时被分配给：{names}";
+            })
             .ToArray();
         return duplicates;
     }
@@ -313,23 +500,27 @@ public sealed class DrivingControllerAggregator
     }
 
     public (bool Ok, string Message) TryArm(
-        WheelTracking wheel, PedalTracking pedal, AuxTracking? aux, CarMechanismFrameState car, long nowUs)
+        WheelTracking wheel, PedalTracking pedal, AuxTracking? aux, CarMechanismFrameState car, long nowUs, bool english = false)
     {
-        var check = CheckReadiness(wheel, pedal, aux, car, nowUs, requireNeutral: true);
+        var check = CheckReadiness(wheel, pedal, aux, car, nowUs, requireNeutral: true, english: english);
         if (!check.Ready) return (false, check.Reason);
         armed = true;
         previousHeldSource.Clear();
-        return (true, "驾驶输出已启用 (Armed)");
+        return (true, english ? "Driving output enabled (Armed)" : "驾驶输出已启用 (Armed)");
     }
 
     public (bool Ready, string Reason) CheckReadiness(
         WheelTracking wheel, PedalTracking pedal, AuxTracking? aux, CarMechanismFrameState car,
-        long nowUs, bool requireNeutral)
+        long nowUs, bool requireNeutral, bool english = false)
     {
         if (!wheel.Valid || !IsFresh(wheel.SourceUs, nowUs))
-            return (false, "请先连接 wheel 右手柄并点击“归中”");
+            return (false, english
+                ? "Connect Right Joy-Con as 'wheel' and click 'Center Wheel'"
+                : "请先连接 wheel 右手柄并点击“归中”");
         if (!pedal.Valid || !IsFresh(pedal.SourceUs, nowUs))
-            return (false, "请先连接 pedal 左手柄、松开踏板并点击“恢复踏板”");
+            return (false, english
+                ? "Connect Left Joy-Con as 'pedal', release the pedal, and click 'Resume Pedal'"
+                : "请先连接 pedal 左手柄、松开踏板并点击“恢复踏板”");
 
         var needsAuxImu = Profile.SetupMode == ControllerSetupMode.ThreeController
             && (Profile.TwoControllerBrake == TwoControllerBrakeMode.AuxPlaneAnalog
@@ -337,7 +528,9 @@ public sealed class DrivingControllerAggregator
         if (needsAuxImu)
         {
             if (aux is not { Valid: true } a || !IsFresh(a.SourceUs, nowUs))
-                return (false, "3手柄换挡模式：请先连接 aux 右手柄（飞机槽）并点击“恢复飞机换挡 (aux)”，或将顶部挡位切为“简易自动挡”");
+                return (false, english
+                    ? "3-Controller Shifter mode: connect 2nd Right Joy-Con as 'aux' and click 'Resume Plane (aux)', or switch Transmission to 'Simple Automatic'"
+                    : "3手柄换挡模式：请先连接 aux 右手柄（飞机槽）并点击“恢复飞机换挡 (aux)”，或将顶部挡位切为“简易自动挡”");
         }
 
         var (brake, _, _) = EvaluateBrake(wheel, pedal, aux, car, nowUs, allowHoldDip: false);
@@ -345,15 +538,32 @@ public sealed class DrivingControllerAggregator
         if (requireNeutral)
         {
             if (Math.Abs(wheel.Steering) > 0.06)
-                return (false, "启用前请将方向盘回正（转向轴需在 ±6% 以内）");
+                return (false, english
+                    ? "Hold the steering wheel centered (within ±6%) before arming"
+                    : "启用前请将方向盘回正（转向轴需在 ±6% 以内）");
             if (pedal.Throttle > 0.03)
-                return (false, "启用前请完全松开踏板（油门需为 0）");
+                return (false, english
+                    ? "Release the pedal completely (throttle must be 0%) before arming"
+                    : "启用前请完全松开踏板（油门需为 0）");
             if (brake > 0.03)
             {
                 return Profile.TwoControllerBrake == TwoControllerBrakeMode.CarSideLeverHold
-                    ? (false, "启用前请将汽车左侧拨杆 A 拨回朝上松开位置（当前处于下拨刹车/倒车位）")
-                    : (false, "启用前请松开刹车机构（左侧拨杆 A / 右侧拉手 B / 飞机摇杆）");
+                    ? (false, english
+                        ? "Flip Car Left Side Lever A back UP to released position before arming"
+                        : "启用前请将汽车左侧拨杆 A 拨回朝上松开位置（当前处于下拨刹车/倒车位）")
+                    : (false, english
+                        ? "Release the brake mechanism (Lever A / Pull-Cord B / Plane Stick) before arming"
+                        : "启用前请松开刹车机构（左侧拨杆 A / 右侧拉手 B / 飞机摇杆）");
             }
+        }
+
+        if (english)
+        {
+            return (true, Profile.SetupMode == ControllerSetupMode.ThreeController
+                ? (Profile.Transmission == Ets2TransmissionOption.SimpleAutomatic
+                    ? "3-Controller Ready (Simple Auto: Plane acts as button box + trigger)"
+                    : "3-Controller Ready")
+                : "2-Controller Ready");
         }
 
         return (true, Profile.SetupMode == ControllerSetupMode.ThreeController

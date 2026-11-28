@@ -83,11 +83,11 @@ public sealed class KnownControllerStore
         else Entries.Add(updated);
     }
 
-    public static string RoleBadge(string role) => role switch
+    public static string RoleBadge(string role, bool english = false) => role switch
     {
-        "wheel" => "wheel 汽车方向盘",
-        "pedal" => "pedal 脚踏板",
-        "aux" => "aux 飞机摇杆",
+        "wheel" => english ? "wheel Car Wheel" : "wheel 汽车方向盘",
+        "pedal" => english ? "pedal Foot Pedal" : "pedal 脚踏板",
+        "aux" => english ? "aux Plane Console" : "aux 飞机摇杆",
         _ => role
     };
 
@@ -99,11 +99,11 @@ public sealed class KnownControllerStore
         _ => 0x08        // 4号灯 ○○○●
     };
 
-    public static string LedTextForRole(string role) => role switch
+    public static string LedTextForRole(string role, bool english = false) => role switch
     {
-        "wheel" => "1号灯 ●○○○",
-        "pedal" => "2号灯 ○●○○",
-        "aux" => "3号灯 ○○●○",
-        _ => "4号灯 ○○○●"
+        "wheel" => english ? "LED1 ●○○○" : "1号灯 ●○○○",
+        "pedal" => english ? "LED2 ○●○○" : "2号灯 ○●○○",
+        "aux" => english ? "LED3 ○○●○" : "3号灯 ○○●○",
+        _ => english ? "LED4 ○○○●" : "4号灯 ○○○●"
     };
 }

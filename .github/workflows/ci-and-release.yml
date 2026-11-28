@@ -26,12 +26,14 @@ jobs:
         shell: pwsh
         run: ./build.ps1 -Test -Publish
 
-      - name: Run OutputHost watchdog & Desktop smoke self-checks
+      - name: Run OutputHost watchdog & Desktop smoke self-checks (zh & en)
         shell: pwsh
         run: |
           ./verify-output.ps1
-          $p = Start-Process -FilePath './artifacts/Desktop/LaboPc.Desktop.exe' -ArgumentList '--self-check' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Desktop --self-check failed with exit code $($p.ExitCode)" }
+          foreach ($lang in @('zh', 'en')) {
+              $p = Start-Process -FilePath './artifacts/Desktop/LaboPc.Desktop.exe' -ArgumentList @('--self-check', '--lang', $lang) -Wait -PassThru
+              if ($p.ExitCode -ne 0) { throw "Desktop --self-check --lang $lang failed with exit code $($p.ExitCode)" }
+          }
 
       - name: Package & publish portable GitHub Release ZIP on tag push
         if: startsWith(github.ref, 'refs/tags/v')
@@ -78,8 +80,10 @@ jobs:
               }
           }
 
-          $deskProc = Start-Process -FilePath "$destDesktop\LaboPc.Desktop.exe" -ArgumentList '--self-check' -WorkingDirectory $pkgRoot -Wait -PassThru
-          if ($deskProc.ExitCode -ne 0) { throw "Isolated Desktop --self-check failed: $($deskProc.ExitCode)" }
+          foreach ($lang in @('zh', 'en')) {
+              $deskProc = Start-Process -FilePath "$destDesktop\LaboPc.Desktop.exe" -ArgumentList @('--self-check', '--lang', $lang) -WorkingDirectory $pkgRoot -Wait -PassThru
+              if ($deskProc.ExitCode -ne 0) { throw "Isolated Desktop --self-check --lang $lang failed: $($deskProc.ExitCode)" }
+          }
           & "$destDesktop\LaboPc.OutputHost.exe" --duration 1 | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'Isolated OutputHost smoke failed' }
           & "$destDesktop\LaboPc.Probe.exe" help | Out-Null
@@ -90,18 +94,22 @@ jobs:
           $zipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
 
           $notes = @"
-          ## Labo PC Driver $tag — 首个完整可玩开源版 / Playable Release
+          ## Labo PC Driver $tag — Bilingual UI (`中文 / English`) & Playable ETS2 Cockpit Release
 
           把原装 **Nintendo Labo Toy-Con 03（驾驶套件）** 纸板方向盘、脚踏板与飞机摇杆配合初代 **Switch Joy-Con**（零拆改、原装钥匙与插槽），通过 Windows 蓝牙合成为 **900° 三轴 + 32 键** 虚拟方向盘与驾驶舱中控台，开箱即玩 **《欧洲卡车模拟 2》(Euro Truck Simulator 2)**！
 
-          Turn your original **Nintendo Labo Toy-Con 03: Vehicle Kit** cardboard assemblies + original **Nintendo Switch Joy-Cons** into a **900° 3-axis + 32-button** DirectInput virtual wheel & truck cabin button-box on Windows 10/11 (zero physical mods required).
+          Turn your original **Nintendo Labo Toy-Con 03: Vehicle Kit** cardboard assemblies + original **Nintendo Switch Joy-Cons** into a **900° 3-axis + 32-button** DirectInput virtual wheel & truck cabin button-box on Windows 10/11 (zero physical mods required), now featuring a **full `English / 中文` live-switchable desktop console**!
+
+          ### ✨ 本版亮点 / Highlights in $tag
+          - 🌐 **中英双语实时切换面板 / Full `中文 / English` Bilingual Console**: Automatically detects Windows OS UI language on first launch (`English` on international systems, `中文` on Chinese systems) with a 1-click live switcher in the top-right header—localizing all controls, live telemetry, readiness diagnostics, and all 33 ETS2 binding rows without disconnecting active Joy-Cons.
+          - 🛞 **900° Multi-Turn Steering + 40Hz `320×240` On-Chip IR Clustering (`0x06`)**: Crosstalk-free Car `A–F` levers/knobs/pull-cord, Left Lever `A` instant brake + Hold-to-Reverse, Plane front trigger (`Lift Axle`), and full 32-button cabin console.
 
           ---
 
           ### 📦 普通玩家免安装使用方法 / Quick Start for Players (No .NET SDK Needed)
-          1. 安装 [BrunnerInnovation/vJoy v2.2.2.0](https://github.com/BrunnerInnovation/vJoy/releases/tag/v2.2.2.0)，打开 `Configure vJoy` 勾选 `X / Y / Rz` 轴并将按钮数设为 **`32`** 后点 `Apply`。
-          2. 下载下方附件 **`$pkgName.zip`** 并解压，Windows 蓝牙配对初代左右 Joy-Con 后双击 **`launch.cmd`** 即可启动（自带 `.NET 10` 运行时，无需安装编程环境）！
-          3. 首次运行点选 `pedal` 记录踏板松开/踩满，关闭欧卡 2 后在第 2 页点击 **“一键写入欧卡2配置”**，回第 1 页归中方向盘并点 **“启用驾驶输出 (Arm)”** 即可出发！
+          1. **vJoy**: Install [BrunnerInnovation/vJoy v2.2.2.0](https://github.com/BrunnerInnovation/vJoy/releases/tag/v2.2.2.0), open `Configure vJoy`, enable `X / Y / Rz` axes, set **Number of Buttons** to **`32`**, and click `Apply`.
+          2. **Launch**: Extract **`$pkgName.zip`**, pair your original Left & Right Joy-Cons via Windows Bluetooth, and double-click **`launch.cmd`** (self-contained `.NET 10` build).
+          3. **Calibrate & Drive**: On first run, select `pedal` to record **Released / Full Press** (`记录松开 / 记录踩满`). Close ETS2 and click **1-Click Apply ETS2 Config** (`一键写入欧卡2配置`) on Tab 2, then center the wheel and click **Arm Output** (`启用驾驶输出`) on Tab 1!
 
           ### 🤖 AI 主导开发说明 / AI-Led Development
           - 主力架构与完整可玩版实现 / Primary Architecture & Implementation: **`Gemini Carbon` (Thinking Effort / 思考强度: `Medium`)**
@@ -117,8 +125,8 @@ jobs:
 
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
-              gh release edit $tag --draft=false --title "Labo PC Driver $tag — Playable Release (ETS2 900° + 32-Button)" --notes-file $notesFile
+              gh release edit $tag --draft=false --title "Labo PC Driver $tag — Bilingual UI (EN/ZH) & 32-Button ETS2 Cockpit" --notes-file $notesFile
               gh release upload $tag $zipPath --clobber
           } else {
-              gh release create $tag $zipPath --title "Labo PC Driver $tag — Playable Release (ETS2 900° + 32-Button)" --notes-file $notesFile
+              gh release create $tag $zipPath --title "Labo PC Driver $tag — Bilingual UI (EN/ZH) & 32-Button ETS2 Cockpit" --notes-file $notesFile
           }

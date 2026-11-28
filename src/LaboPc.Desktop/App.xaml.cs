@@ -12,6 +12,11 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var selfCheck = e.Args.Contains("--self-check") || e.Args.Contains("--test-wizard-self-check");
+        UiLang? forcedLang = null;
+        var langIdx = Array.IndexOf(e.Args, "--lang");
+        if (langIdx >= 0 && langIdx + 1 < e.Args.Length)
+            forcedLang = UiLocalizer.ParseLanguage(e.Args[langIdx + 1]);
+
         if (!selfCheck)
         {
             var root = LocalTestWindow.FindProjectRoot();
@@ -21,7 +26,12 @@ public partial class App : Application
             if (!created)
             {
                 controllerMutex.Dispose(); controllerMutex = null;
-                MessageBox.Show("此项目的控制器窗口已经打开。请使用现有窗口，或先关闭它再打开测试向导。", "Labo PC Driver");
+                var en = (forcedLang ?? UiLocalizer.DetectDefaultLanguage()) == UiLang.En;
+                MessageBox.Show(
+                    en
+                        ? "The Labo PC Driver console is already open for this folder. Please switch to the existing window or close it first."
+                        : "此项目的控制器窗口已经打开。请使用现有窗口，或先关闭它再打开测试向导。",
+                    "Labo PC Driver");
                 Shutdown(0); return;
             }
         }
@@ -47,8 +57,17 @@ public partial class App : Application
             }
             wizard.Show(); return;
         }
-        var window = new MainWindow();
-        if (selfCheck) { window.Measure(new Size(1100, 800)); window.Close(); Shutdown(0); return; }
+        var window = new MainWindow(forcedLang, selfCheck);
+        if (selfCheck)
+        {
+            var content = (FrameworkElement)window.Content;
+            content.Measure(new Size(1240, 880));
+            content.Arrange(new Rect(0, 0, 1240, 880));
+            content.UpdateLayout();
+            window.SwitchLanguageForSelfCheck(window.IsEnglish ? UiLang.Zh : UiLang.En);
+            content.UpdateLayout();
+            window.Close(); Shutdown(0); return;
+        }
         MainWindow = window; window.Show();
     }
     protected override void OnExit(ExitEventArgs e)

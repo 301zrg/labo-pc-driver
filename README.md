@@ -46,7 +46,7 @@
   - 扣动**飞机食指前扳机（射击键）** → **升降提升桥 (`U`)**；
   - 飞机钥匙裸露在外的 **`A / B / X / Y / R / ZR / + / Home` 与拇指摇杆** 全部激活 → **驻车手刹、加油交货回车确认、挂车脱钩、双闪、定速巡航及加减速、发动机制动、左右转头看路口与后视镜**，开车全程几乎不用碰键盘鼠标！
   - 针对老旧变形前倾的飞机纸板，默认采用**免摇杆挂挡的简易自动挡模式**（无需校准飞机姿态，零误触）；同时也保留了调优后的飞机摇杆左右拨换挡模式供随时切换。
-- 🎨 **两只右手柄秒区分**：自动读取手柄外壳颜色与 MAC 尾号，连接后自动亮 **1号灯(`wheel`) / 2号灯(`pedal`) / 3号灯(`aux`)**，支持 **“闪灯震动识别”** 与 **“一键连齐手柄”**。
+- 🎨 **两只右手柄秒区分 & 中英文双语界面**：自动读取手柄外壳颜色与 MAC 尾号，连接后自动亮 **1号灯(`wheel`) / 2号灯(`pedal`) / 3号灯(`aux`)**，支持 **“闪灯震动识别”** 与 **“一键连齐手柄”**；控制台自动识别系统语言并在右上角支持 **`中文 / English` 一键实时切换**。
 - ⚡ **一键写入欧卡 2 配置**：自动备份存档 `controls.sii` 与 `config_local.cfg`，一键配好三轴、32 个按键、转向自动跟随视角，并彻底隔离 Steam Input 抢键干扰。
 
 ---
@@ -61,7 +61,7 @@
 3. **Steam 防休眠建议**：在 Steam 库右键 **Euro Truck Simulator 2 → 属性 → 控制器 → 选择“禁用 Steam 输入”**；并在 `Steam 设置 → 控制器` 中把“闲置关闭控制器时间”设为 **“从不”**。
 
 #### 第二步：下载运行与蓝牙配对
-1. 前往本仓库右侧 **[Releases 页面](../../releases)** 下载最新免安装压缩包 `LaboPcDriver-v0.1.0-win-x64.zip`，解压到任意文件夹。
+1. 前往本仓库右侧 **[Releases 页面](../../releases)** 下载最新免安装压缩包 `LaboPcDriver-v0.2.0-win-x64.zip`，解压到任意文件夹。
 2. 打开 Windows **蓝牙设置 → 添加设备**，分别长按每只 Joy-Con 滑轨侧面的小圆点 **SYNC 配对键**直到指示灯跑马闪烁，将 `Joy-Con (L)` 和 `Joy-Con (R)` 配对连接上电脑。
 3. 双击解压目录里的 **`launch.cmd`** 启动控制台！
 
@@ -109,7 +109,7 @@
   - **Plane Front Trigger ("Fire" Lever)**: Tracked via low-bandwidth `20Hz` `320×240` clustering → **Lift Axle (`U`)**;
   - **Exposed Joy-Con Buttons & Thumbstick on Plane Key**: Mapped across `vJoy` **Buttons 1–32** for Parking Brake, Enter/Interact (gas stations, ferries, freight), Trailer Attach, Hazards, Cruise Control (`On/Off/+5/-5`), Engine Brake, Differential Lock, and Left/Right Intersection & Mirror Look!
   - **Cardboard-Aging Friendly**: Defaults to **Simple Automatic + Hold-Lever-A-to-Reverse** so aged/forward-sagged Plane cardboard requires zero IMU tilt calibration; sag-compensated Plane lateral gear shifting (`Real Automatic` / `Sequential`) is also retained as a 1-click option.
-- **Smart Multi-Joy-Con Identification & 1-Click ETS2 Installer**: Reads SPI `0x6050` shell colors, assigns Player LEDs `1 / 2 / 3`, provides **Flash & Rumble Identify**, and patches ETS2 `controls.sii` & `config_local.cfg` with automatic timestamped backups.
+- **Native Bilingual UI (`English` / `中文`), Smart Joy-Con Identification & 1-Click ETS2 Installer**: Automatically launches in **English** on non-Chinese Windows systems (with a live **`🌐 Lang` switcher** in the top-right header), reads SPI `0x6050` shell colors, assigns Player LEDs `1 / 2 / 3`, provides **Flash & Rumble**, and patches ETS2 `controls.sii` & `config_local.cfg` with automatic timestamped backups.
 
 ---
 
@@ -120,14 +120,14 @@
    - Open **Configure vJoy**, enable axes **`X` / `Y` / `Rz`**, set **Number of Buttons** to **`32`**, and click **Apply**.
    - *(Recommended in Steam)*: Right-click **Euro Truck Simulator 2 → Properties → Controller → Disable Steam Input**, and set Steam's idle controller power-off timeout to **Never**.
 2. **Download & Pair**:
-   - Download `LaboPcDriver-v0.1.0-win-x64.zip` from **[Releases](../../releases)** and extract it.
+   - Download `LaboPcDriver-v0.2.0-win-x64.zip` from **[Releases](../../releases)** and extract it.
    - Pair your original `Joy-Con (L)` and `Joy-Con (R)` (1 or 2 Right Joy-Cons) in **Windows Bluetooth Settings** via the rail SYNC button, then insert them into your Labo Car, Pedal, and Plane slots.
-   - Double-click **`launch.cmd`**.
+   - Double-click **`launch.cmd`** (the UI automatically opens in **English** on English/international Windows systems, or switch anytime via **`🌐 Lang`** at the top-right).
 3. **Connect, Calibrate & Drive**:
-   - Click **扫描手柄 (Scan)** and connect `wheel`, `pedal`, and optional `aux` (use **闪灯震动识别 (Flash & Rumble)** to tell two Right Joy-Cons apart; next time just click **一键连齐手柄 (Auto-Connect)**!).
-   - *First run only*: Select the `pedal` row, record **Released (记录松开)** and **Full Press (记录踩满)**, then click **Resume Pedal (恢复踏板)**.
-   - With ETS2 closed, open Tab 2 and click **一键写入欧卡2配置 (Apply ETS2 Config)** (automatically backs up your profile).
-   - Center the wheel (**归中**), verify Lever `A` is up, click the green **启用驾驶输出 (Arm)** button, and launch Euro Truck Simulator 2!
+   - Click **Scan** and connect `wheel`, `pedal`, and optional `aux` (use **Flash & Rumble** to tell two Right Joy-Cons apart; next time just click **Auto-Connect All**!).
+   - *First run only*: Select the `pedal` row, click **Record Released** and **Record Full Press**, then click **Resume Pedal**.
+   - With ETS2 closed, open Tab 2 (**2. ETS2 Key & Button Mappings**) and click **1-Click Apply ETS2 Config** (automatically backs up your profile).
+   - Return to Tab 1, hold the wheel straight and click **Center Wheel Here (wheel)**, verify Lever `A` is up, click the green **Arm Output** button, and launch Euro Truck Simulator 2!
 
 ---
 
@@ -135,7 +135,7 @@
 
 - **完整架构图、模块拆解与当前里程碑矩阵**：请参阅 **[docs/ARCHITECTURE-AND-STATUS.md](docs/ARCHITECTURE-AND-STATUS.md)**。
 - **核心进程安全隔离**：WPF 界面（`LaboPc.Desktop`）负责多设备 HID 会话与光学/姿态解算，通过本机命名管道将带单调时钟源时间戳的 `ControlSnapshot` 发送给独立守护进程 `LaboPc.OutputHost`（100 Hz `OutputSafetyGate` 看门狗）。一旦无线断流或界面异常退出，看门狗自动切断油门/刹车并平缓回正方向盘；重新唤醒手柄回正后支持免切屏自动恢复。
-- **当前支持度**：汽车方向盘 + `A–F` 全机关、脚踏板、飞机前扳机 + 全实体键中控、2/3 手柄热切、欧卡 2 一键配置及 **114 项自动化测试**均已落地完成；飞机摇杆倾斜换挡作为可选保留模式冻结；潜艇（Submarine）双转轮运行时解码留待后续扩展。
+- **当前支持度**：汽车方向盘 + `A–F` 全机关、脚踏板、飞机前扳机 + 全实体键中控、2/3 手柄热切、中英双语实时切换控制台、欧卡 2 一键配置及 **115 项自动化测试**均已落地完成；飞机摇杆倾斜换挡作为可选保留模式冻结；潜艇（Submarine）双转轮运行时解码留待后续扩展。
 
 ---
 
@@ -147,12 +147,13 @@
 # 1. 下载并校验项目隔离版 .NET 10 SDK (首次运行)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 
-# 2. 编译 Release、运行全部 114 项单元测试并生成自包含免安装产物 (artifacts/)
+# 2. 编译 Release、运行全部 115 项单元测试并生成自包含免安装产物 (artifacts/)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Publish
 
-# 3. 运行命名管道看门狗与桌面端无手柄冒烟自检
+# 3. 运行命名管道看门狗与桌面端中英文无手柄冒烟自检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-output.ps1
-.\artifacts\Desktop\LaboPc.Desktop.exe --self-check
+.\artifacts\Desktop\LaboPc.Desktop.exe --self-check --lang zh
+.\artifacts\Desktop\LaboPc.Desktop.exe --self-check --lang en
 ```
 
 ---
