@@ -93,14 +93,14 @@ jobs:
           $zipMb = [Math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 2)
           $zipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
 
-          $notes = @"
-          ## Labo PC Driver $tag — Bilingual UI (`中文 / English`) & Playable ETS2 Cockpit Release
+          $notesTemplate = @'
+          ## Labo PC Driver __TAG__ — Bilingual UI (`中文 / English`) & Playable ETS2 Cockpit Release
 
           把原装 **Nintendo Labo Toy-Con 03（驾驶套件）** 纸板方向盘、脚踏板与飞机摇杆配合初代 **Switch Joy-Con**（零拆改、原装钥匙与插槽），通过 Windows 蓝牙合成为 **900° 三轴 + 32 键** 虚拟方向盘与驾驶舱中控台，开箱即玩 **《欧洲卡车模拟 2》(Euro Truck Simulator 2)**！
 
           Turn your original **Nintendo Labo Toy-Con 03: Vehicle Kit** cardboard assemblies + original **Nintendo Switch Joy-Cons** into a **900° 3-axis + 32-button** DirectInput virtual wheel & truck cabin button-box on Windows 10/11 (zero physical mods required), now featuring a **full `English / 中文` live-switchable desktop console**!
 
-          ### ✨ 本版亮点 / Highlights in $tag
+          ### ✨ 本版亮点 / Highlights in __TAG__
           - 🌐 **中英双语实时切换面板 / Full `中文 / English` Bilingual Console**: Automatically detects Windows OS UI language on first launch (`English` on international systems, `中文` on Chinese systems) with a 1-click live switcher in the top-right header—localizing all controls, live telemetry, readiness diagnostics, and all 33 ETS2 binding rows without disconnecting active Joy-Cons.
           - 🛞 **900° Multi-Turn Steering + 40Hz `320×240` On-Chip IR Clustering (`0x06`)**: Crosstalk-free Car `A–F` levers/knobs/pull-cord, Left Lever `A` instant brake + Hold-to-Reverse, Plane front trigger (`Lift Axle`), and full 32-button cabin console.
 
@@ -108,7 +108,7 @@ jobs:
 
           ### 📦 普通玩家免安装使用方法 / Quick Start for Players (No .NET SDK Needed)
           1. **vJoy**: Install [BrunnerInnovation/vJoy v2.2.2.0](https://github.com/BrunnerInnovation/vJoy/releases/tag/v2.2.2.0), open `Configure vJoy`, enable `X / Y / Rz` axes, set **Number of Buttons** to **`32`**, and click `Apply`.
-          2. **Launch**: Extract **`$pkgName.zip`**, pair your original Left & Right Joy-Cons via Windows Bluetooth, and double-click **`launch.cmd`** (self-contained `.NET 10` build).
+          2. **Launch**: Extract **`__PKG__.zip`**, pair your original Left & Right Joy-Cons via Windows Bluetooth, and double-click **`launch.cmd`** (self-contained `.NET 10` build).
           3. **Calibrate & Drive**: On first run, select `pedal` to record **Released / Full Press** (`记录松开 / 记录踩满`). Close ETS2 and click **1-Click Apply ETS2 Config** (`一键写入欧卡2配置`) on Tab 2, then center the wheel and click **Arm Output** (`启用驾驶输出`) on Tab 1!
 
           ### 🤖 AI 主导开发说明 / AI-Led Development
@@ -116,9 +116,10 @@ jobs:
           - 早期 P0 传感器通信与离线回放基线探索 / Early P0 Sensor & Replay Exploration: **GPT / Codex & Claude**
 
           ### 🔐 校验信息 / Checksum
-          - `$pkgName.zip` (`$zipMb MB`)
-          - `SHA-256`: `$zipSha`
-          "@
+          - `__PKG__.zip` (`__MB__ MB`)
+          - `SHA-256`: `__SHA__`
+          '@
+          $notes = $notesTemplate.Replace('__TAG__', $tag).Replace('__PKG__', $pkgName).Replace('__MB__', "$zipMb").Replace('__SHA__', $zipSha)
           $notesLines = ($notes -split "`r?`n") | ForEach-Object { $_ -replace '^\s{10}', '' }
           $notesFile = Join-Path $env:RUNNER_TEMP 'release_notes.md'
           [System.IO.File]::WriteAllLines($notesFile, $notesLines, (New-Object System.Text.UTF8Encoding($false)))
