@@ -30,8 +30,12 @@ SOFTWARE.
 
 Copyright 2010-2025 James Bellinger. Distributed under the Apache License, Version 2.0. Full license: [licenses/HidSharp-LICENSE.txt](licenses/HidSharp-LICENSE.txt). https://software.seekye.com/hidsharp
 
+## Nefarius.ViGEm.Client 1.21.256
+
+Copyright (c) Nefarius Software Solutions e.U. and contributors. Distributed under the MIT License. https://github.com/nefarius/ViGEm.NET
+
 ## .NET runtime and development packages
 
 Published applications include the Microsoft .NET runtime with its LICENSE.txt and ThirdPartyNotices.txt. NuGet package licenses are retained in .tools/nuget. xUnit and Microsoft.NET.Test.Sdk are development/test dependencies and are not included in the desktop application.
 
-vJoy is a separately installed driver. This project does not redistribute its driver or native interface DLL.
+vJoy and ViGEmBus are separately installed virtual device drivers. This project does not redistribute their kernel drivers or native driver installers.
