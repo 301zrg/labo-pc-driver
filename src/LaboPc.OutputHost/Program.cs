@@ -3,7 +3,15 @@ using System.Text.Json;
 using LaboPc.Core;
 using LaboPc.Output;
 
-var useVjoy = args.Contains("--vjoy");
+var backendArg = Value("--backend");
+var backendMode = !string.IsNullOrWhiteSpace(backendArg)
+    ? backendArg.Trim().ToLowerInvariant()
+    : args.Contains("--xbox360")
+        ? "xbox360"
+        : args.Contains("--vjoy")
+            ? "vjoy"
+            : "dry-run";
+var isLiveBackend = backendMode is "vjoy" or "xbox360";
 var pipeName = Value("--pipe") ?? "LaboPc.Output";
 var deviceId = uint.Parse(Value("--device") ?? "1");
 using var stop = new CancellationTokenSource();
@@ -17,26 +25,58 @@ if (duration is not null)
 }
 var trace = args.Contains("--trace");
 OutputState? lastState = null;
-var gate = useVjoy ? OutputSafetyGate.CreateForDriving() : new OutputSafetyGate();
+string? lastStatus = null;
+var gate = isLiveBackend ? OutputSafetyGate.CreateForDriving() : new OutputSafetyGate();
 var gateLock = new object();
-VJoyDevice? device = null;
+IOutputBackend? device = null;
+
+void TickAndWrite()
+{
+    OutputState state;
+    string status;
+    var writeNeeded = false;
+    string? statusToPrint = null;
+    string? traceToPrint = null;
+
+    lock (gateLock)
+    {
+        state = gate.Tick(MonotonicClock.NowUs);
+        status = gate.Status;
+        if (lastState is null || state != lastState.Value)
+        {
+            device?.Write(state);
+            writeNeeded = true;
+            if (trace) traceToPrint = JsonSerializer.Serialize(state);
+            lastState = state;
+        }
+        if (status != lastStatus)
+        {
+            statusToPrint = status;
+            lastStatus = status;
+        }
+    }
+
+    _ = writeNeeded;
+    if (traceToPrint is not null) Console.WriteLine(traceToPrint);
+    if (statusToPrint is not null) Console.WriteLine(statusToPrint);
+}
+
 try
 {
-    if (useVjoy) device = new(deviceId);
-    Console.WriteLine($"OutputHost started: {(useVjoy ? "vJoy" : "dry-run")}, pipe={pipeName}. Ctrl+C to stop.");
+    device = backendMode switch
+    {
+        "vjoy" => new VJoyDevice(deviceId),
+        "xbox360" => new ViGEmXboxDevice(),
+        "dry-run" => null,
+        _ => throw new ArgumentException($"Unsupported backend '{backendMode}'. Use vjoy, xbox360, or dry-run.")
+    };
+    Console.WriteLine($"OutputHost started: {device?.BackendName ?? "dry-run"}, pipe={pipeName}. Ctrl+C to stop.");
     var receive = ReceiveAsync(stop.Token);
     using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
-    string? lastStatus = null;
     try
     {
         while (await timer.WaitForNextTickAsync(stop.Token))
-        {
-            OutputState state; string status;
-            lock (gateLock) { state = gate.Tick(MonotonicClock.NowUs); status = gate.Status; }
-            device?.Write(state);
-            if (trace && state != lastState) { Console.WriteLine(JsonSerializer.Serialize(state)); lastState = state; }
-            if (status != lastStatus) { Console.WriteLine(status); lastStatus = status; }
-        }
+            TickAndWrite();
     }
     catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
     finally { stop.Cancel(); await receive; }
@@ -62,7 +102,10 @@ async Task ReceiveAsync(CancellationToken ct)
                 try
                 {
                     var snapshot = JsonSerializer.Deserialize<ControlSnapshot>(line) ?? throw new InvalidDataException("Empty output message.");
-                    lock (gateLock) gate.Accept(snapshot, MonotonicClock.NowUs);
+                    var accepted = false;
+                    lock (gateLock) accepted = gate.Accept(snapshot, MonotonicClock.NowUs);
+                    // Event-driven immediate write cuts average pipe-to-driver latency by ~5ms while the 10ms timer remains watchdog.
+                    if (accepted) TickAndWrite();
                 }
                 catch (JsonException e) { Console.Error.WriteLine($"Invalid snapshot: {e.Message}"); }
             }

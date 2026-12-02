@@ -6,7 +6,7 @@ namespace LaboPc.Output;
 public sealed record VJoyDiagnostics(bool Enabled, ushort InterfaceVersion, bool DriverMatches, ushort DllVersion,
     ushort DriverVersion, int DeviceStatus, int Buttons, bool AxisX, bool AxisY, bool AxisRz, string DllPath);
 
-public sealed class VJoyDevice : IDisposable
+public sealed class VJoyDevice : IOutputBackend
 {
     private readonly uint id;
     private readonly int buttonCount;
@@ -14,6 +14,7 @@ public sealed class VJoyDevice : IDisposable
     private uint previousButtons;
     private bool disposed;
 
+    public string BackendName => "vJoy";
     public int ConfiguredButtons => buttonCount;
 
     public static VJoyDiagnostics Inspect(uint id = 1)

@@ -213,7 +213,7 @@ public partial class MainWindow : Window
         if (!isSelfCheckMode && IsLoaded)
         {
             SyncProfileFromUi();
-            try { drivingAggregator.Profile.Save(MappingProfilePath()); } catch { }
+            SaveActiveProfileAndSettings();
             Log(Tr("界面已切换为简体中文（设置已记住）。", "UI language switched to English (preference saved)."));
         }
     }
@@ -692,6 +692,8 @@ public partial class MainWindow : Window
                 }
             };
             session.Fault += error => Log(Tr($"{role} 故障：{error}", $"{role} fault: {error}"));
+            if (role == "wheel")
+                lock (row.WheelGate) row.WheelTracker.SetTotalRangeDegrees(drivingAggregator.Profile.SteeringRangeDegrees);
             var ledMask = KnownControllerStore.LedMaskForRole(role);
             await session.InitializeAsync(settings, closingToken.Token, ledMask);
             knownControllers.Remember(device, session.Identity?.Mac, role, session.BodyColorName, session.BodyColorHex);
@@ -728,7 +730,12 @@ public partial class MainWindow : Window
     private static void RecordDecodedCarEvents(SessionRow row, CarMechanismFrameState state)
     {
         if (state.PullPulse) { row.PendingPullPulse = true; row.PullCount++; }
-        if (state.SideLeverChanged) { row.PendingSideLeverEdge = true; row.SideLeverCount++; }
+        if (state.SideLeverChanged)
+        {
+            row.PendingSideLeverEdge = true;
+            // Count pull-downs only (one down + one up used to show "2"); a double count now means real flicker.
+            if (state.SideLeverActive) row.SideLeverCount++;
+        }
         if (state.LeftPaddlePulse) { row.PendingLeftPaddlePulse = true; row.LeftPaddleCount++; }
         if (state.RightPaddlePulse) { row.PendingRightPaddlePulse = true; row.RightPaddleCount++; }
         if (state.LeftKnobStep != KnobStep.None)
@@ -842,9 +849,10 @@ public partial class MainWindow : Window
             }
             if (!result.Valid) throw new InvalidOperationException(Tr("无法归中：请将方向盘扶正静止半秒后再点归中。", "Cannot center: hold the steering wheel steady for 0.5s and click Center Wheel again."));
             row.Recorder?.Label("wheel-preview-centered");
+            var deg = drivingAggregator.Profile.SteeringRangeDegrees;
             Log(Tr(
-                "方向盘已归中（软件总转向范围 900°，支持正反双面插入与多圈追踪）。",
-                "Steering wheel centered (900° multi-turn fusion active, reversible key orientation supported)."));
+                $"方向盘已归中（当前软件总转向范围 {deg:F0}°，支持正反双面插入与多圈追踪）。",
+                $"Steering wheel centered ({deg:F0}° multi-turn fusion active, reversible key orientation supported)."));
         }
         catch (Exception ex) { Log(ex.GetBaseException().Message); }
     }
@@ -855,9 +863,21 @@ public partial class MainWindow : Window
         {
             var info = VJoyDevice.Inspect();
             RefreshVJoySummary();
-            Log(JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true }));
+            Log("[vJoy] " + JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception ex) { Log(Tr($"vJoy诊断：{ex.GetBaseException().Message}", $"vJoy check: {ex.GetBaseException().Message}")); }
+        catch (Exception ex) { Log(Tr($"vJoy 诊断：{ex.GetBaseException().Message}", $"vJoy check: {ex.GetBaseException().Message}")); }
+
+        try
+        {
+            var vigem = ViGEmXboxDevice.Inspect();
+            detectedViGEmAvailable = vigem.Available;
+            Log(vigem.Available
+                ? Tr("[ViGEmBus] 虚拟 Xbox 360 驱动已安装并就绪（地平线6/通用街机免绑键模式可用）。", "[ViGEmBus] Virtual Xbox 360 driver is installed and ready (Forza Horizon 6 Plug & Play ready).")
+                : Tr($"[ViGEmBus] 未检测到驱动：{vigem.Message}（如需使用 Xbox 360 免绑键模式，请安装官方 ViGEmBus 驱动；使用 vJoy 玩欧卡2/美卡无需安装）。",
+                     $"[ViGEmBus] Not available: {vigem.Message} (Install official ViGEmBus driver for Xbox 360 mode; optional if you only use vJoy)."));
+            ValidateMappingWarnings(drivingAggregator.Profile);
+        }
+        catch (Exception ex) { Log(Tr($"ViGEmBus 诊断：{ex.GetBaseException().Message}", $"ViGEmBus check: {ex.GetBaseException().Message}")); }
     }
 
     private void UpdateView()
@@ -869,11 +889,16 @@ public partial class MainWindow : Window
         if (wheelRow is not null)
         {
             WheelTracking wheel;
-            lock (wheelRow.WheelGate) wheel = wheelRow.WheelTracker.CheckFresh(MonotonicClock.NowUs);
+            double totalDeg;
+            lock (wheelRow.WheelGate)
+            {
+                wheel = wheelRow.WheelTracker.CheckFresh(MonotonicClock.NowUs);
+                totalDeg = wheelRow.WheelTracker.TotalRangeDegrees;
+            }
             WheelPreview.Text = wheel.Valid
                 ? (IsEnglish
-                    ? FormattableString.Invariant($"Wheel Ready: Angle {wheel.RelativeDegrees,+6:F1}°  Axis X {wheel.Steering,+6:F3} (900° Multi-Turn)")
-                    : FormattableString.Invariant($"方向盘就绪：相对角度 {wheel.RelativeDegrees,+6:F1}°  转向轴X {wheel.Steering,+6:F3} (900°跨圈融合)"))
+                    ? FormattableString.Invariant($"Wheel Ready: Angle {wheel.RelativeDegrees,+6:F1}°  Axis X {wheel.Steering,+6:F3} ({totalDeg:F0}° Multi-Turn)")
+                    : FormattableString.Invariant($"方向盘就绪：相对角度 {wheel.RelativeDegrees,+6:F1}°  转向轴X {wheel.Steering,+6:F3} ({totalDeg:F0}°跨圈融合)"))
                 : Tr($"方向盘待归中：{wheel.Reason}", $"Wheel awaiting center: {wheel.Reason}");
         }
         else
