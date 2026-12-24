@@ -131,12 +131,113 @@ public sealed class CarMechanismDecoder
     private bool pullActive;
     private bool pullArmed = true;
 
+    private static readonly IrPoint NominalSideLeverUv = new(2.13, -1.05);
+
     private double sideLeverRestContrast = 40.0;
+    private double sideLeverActiveRest = 40.0;
     private double sideLeverRestPhaseDegrees;
+    private double sideLeverWarmupStartPhase;
     private int sideLeverWarmupCount;
+    private int sideLeverLowCandidateFrames;
     private bool sideLeverBaselineReady;
     private bool sideLeverActive;
     private int sideLeverTransitionCount;
+    private IrPoint sideLeverAnchorUv = NominalSideLeverUv;
+    private bool sideLeverAnchorSeeded;
+    private readonly List<double> sideLeverWarmupSamples = new(8);
+
+    // Cluster-mode lever A thresholds, as fractions of the expected rest area at the current wheel angle.
+    private const double SideLeverOccludeRatio = 0.52;
+    private const double SideLeverReleaseRatio = 0.65;
+    private const int SideLeverInitialWarmupFrames = 4;
+    private const int SideLeverFarAngleWarmupFrames = 3;
+    private const int SideLeverBinCount = 24; // 15° wheel-angle bins
+    private double sideLeverReleaseRatio = SideLeverReleaseRatio;
+    private readonly double[] sideLeverBinRest = new double[SideLeverBinCount];
+    private readonly double[] sideLeverBinAnchor = new double[SideLeverBinCount];
+    private readonly bool[] sideLeverBinLearned = new bool[SideLeverBinCount];
+    private int sideLeverWarmupBin = -1;
+
+    /// <summary>Learned rest area at the current wheel angle (cluster mode) / contrast (grayscale mode) of lever A.</summary>
+    public double SideLeverBaseline => sideLeverRestContrast;
+    public bool SideLeverBaselineReady => sideLeverBaselineReady;
+    /// <summary>Number of 15° wheel-angle bins with a learned lever-A rest area (cluster mode).</summary>
+    public int SideLeverLearnedBins => sideLeverBinLearned.Count(b => b);
+    /// <summary>Blobs inside lever A's tight zone in the last cluster frame (diagnostics).</summary>
+    public int SideLeverZoneBlobCount { get; private set; }
+
+    private static int SideLeverBinIndex(double phaseDegrees)
+    {
+        var p = phaseDegrees % 360.0;
+        if (p < 0) p += 360.0;
+        return Math.Min(SideLeverBinCount - 1, (int)(p / (360.0 / SideLeverBinCount)));
+    }
+
+    private void SetSideLeverBin(double phaseDegrees, double restArea)
+    {
+        var bin = SideLeverBinIndex(phaseDegrees);
+        sideLeverBinRest[bin] = restArea;
+        sideLeverBinAnchor[bin] = restArea;
+        sideLeverBinLearned[bin] = true;
+        sideLeverRestContrast = restArea;
+        sideLeverActiveRest = restArea;
+        sideLeverReleaseRatio = SideLeverReleaseRatio;
+        sideLeverRestPhaseDegrees = phaseDegrees;
+        sideLeverBaselineReady = true;
+    }
+
+    private static double ComputeSideLeverReleaseRatio(double nearestDistDegrees)
+        => SideLeverReleaseRatio - 0.05 * Math.Clamp((nearestDistDegrees - 15.0) / 90.0, 0.0, 1.0);
+
+    private (double? ExpectedRest, double? ConservativeRest, double NearestDistDegrees) EstimateSideLeverRestProfile(double phaseDegrees)
+    {
+        if (!sideLeverBaselineReady) return (null, null, 180.0);
+        var bin = SideLeverBinIndex(phaseDegrees);
+        if (sideLeverBinLearned[bin])
+        {
+            var r = sideLeverBinRest[bin];
+            return (r, r, 0.0);
+        }
+
+        int loBin = -1, loSteps = SideLeverBinCount;
+        int hiBin = -1, hiSteps = SideLeverBinCount;
+        for (var d = 1; d < SideLeverBinCount; d++)
+        {
+            var lo = (bin - d + SideLeverBinCount) % SideLeverBinCount;
+            if (loBin < 0 && sideLeverBinLearned[lo]) { loBin = lo; loSteps = d; }
+            var hi = (bin + d) % SideLeverBinCount;
+            if (hiBin < 0 && sideLeverBinLearned[hi]) { hiBin = hi; hiSteps = d; }
+            if (loBin >= 0 && hiBin >= 0) break;
+        }
+
+        if (loBin < 0 && hiBin < 0) return (null, null, 180.0);
+
+        var minSteps = Math.Min(loSteps, hiSteps);
+        var nearestDistDeg = minSteps * (360.0 / SideLeverBinCount);
+        var nearestVal = loSteps < hiSteps
+            ? sideLeverBinRest[loBin]
+            : hiSteps < loSteps
+                ? sideLeverBinRest[hiBin]
+                : 0.5 * (sideLeverBinRest[loBin] + sideLeverBinRest[hiBin]);
+
+        if (loBin >= 0 && hiBin >= 0 && loBin != hiBin && loSteps + hiSteps <= 10)
+        {
+            var t = (double)loSteps / (loSteps + hiSteps);
+            var interp = (1.0 - t) * sideLeverBinRest[loBin] + t * sideLeverBinRest[hiBin];
+            var minBracket = Math.Min(sideLeverBinRest[loBin], sideLeverBinRest[hiBin]);
+            var conservative = Math.Min(interp, Math.Max(minBracket, interp * 0.85));
+            return (interp, conservative, nearestDistDeg);
+        }
+
+        var frac = Math.Clamp((nearestDistDeg - 15.0) / 90.0, 0.0, 1.0);
+        var atten = 1.0 + (0.70 - 1.0) * frac;
+        return (nearestVal, nearestVal * atten, nearestDistDeg);
+    }
+
+    /// <summary>Cluster-mode area at/below which lever A counts as pulled down at the current wheel angle.</summary>
+    public double SideLeverOccludeThreshold => Math.Max(18.0, sideLeverActiveRest * SideLeverOccludeRatio);
+    /// <summary>Cluster-mode area at/above which a pulled lever A releases at the current wheel angle.</summary>
+    public double SideLeverReleaseThreshold => Math.Max(25.0, sideLeverActiveRest * sideLeverReleaseRatio);
 
     // Pinhole optics: camera right (u > 1) sees physical top-left stalk (C + E);
     // camera left (u < 0) sees physical top-right stalk (D + F).
@@ -174,8 +275,19 @@ public sealed class CarMechanismDecoder
         pullActive = false;
         pullArmed = true;
         sideLeverRestContrast = 40.0;
+        sideLeverActiveRest = 40.0;
+        sideLeverReleaseRatio = SideLeverReleaseRatio;
         sideLeverRestPhaseDegrees = 0;
+        sideLeverWarmupStartPhase = 0;
         sideLeverWarmupCount = 0;
+        sideLeverLowCandidateFrames = 0;
+        sideLeverWarmupSamples.Clear();
+        sideLeverWarmupBin = -1;
+        Array.Clear(sideLeverBinRest);
+        Array.Clear(sideLeverBinAnchor);
+        Array.Clear(sideLeverBinLearned);
+        sideLeverAnchorUv = NominalSideLeverUv;
+        sideLeverAnchorSeeded = false;
         sideLeverBaselineReady = false;
         sideLeverActive = false;
         sideLeverTransitionCount = 0;
@@ -329,8 +441,9 @@ public sealed class CarMechanismDecoder
         var aContrast = SampleSideLeverContrast(pixels, width, height, affine, masks, markers, bg);
 
         return DecodeCore(
-            sourceUs, phase, isRotatingFast, isRotatingModerately,
-            bg, p99, bestB, rightZone, leftZone, hasAMarker, aContrast, isClusterMode: false);
+            sourceUs, phase, isRotatingFast, isRotatingModerately, isSpinningViolently: isRotatingFast,
+            bg, p99, bestB, rightZone, leftZone, hasAMarker, aContrast,
+            aObservedUv: null, extraPeripheralHealthy: false, isClusterMode: false);
     }
 
     /// <summary>
@@ -354,6 +467,9 @@ public sealed class CarMechanismDecoder
             || Math.Abs(wheelAngularSpeedDps) > 20.0
             || framePhaseSpanDegrees > 4.0
             || phaseJumpDeg > 4.0;
+        var isSpinningViolently = Math.Abs(wheelAngularSpeedDps) > 260.0
+            || framePhaseSpanDegrees > 22.0
+            || phaseJumpDeg > 28.0;
 
         var raw = IrMarkerGeometry.AnalyzeClusters(clusterBlobs, width, height);
         var oriented = IrMarkerGeometry.Orient(raw, -phase);
@@ -389,7 +505,7 @@ public sealed class CarMechanismDecoder
         {
             if (b.Peak > maxPeak) maxPeak = b.Peak;
             if (b.Clipped || reference.BlobIds.Contains(b.Id)) continue;
-            if (b.Area > 1400 || b.Peak < 75) continue;
+            if (b.Area > 1400 || b.Peak < 74) continue;
             var nearCorner = false;
             foreach (var c in reference.Corners)
             {
@@ -408,7 +524,7 @@ public sealed class CarMechanismDecoder
             markers.Add(new(uv.X, uv.Y, r, minR, maxR, b.Area, b.Area * scale320, b.Peak));
         }
 
-        // Merge fragmented sub-clusters within 0.22 UV units (Nintendo LeverClusterMarge equivalent)
+        // Merge fragmented sub-clusters within 0.22 UV units (~5 px in 320x240).
         markers = MergeCloseFragments(markers);
 
         var bMarkers = markers.Where(m =>
@@ -434,16 +550,56 @@ public sealed class CarMechanismDecoder
                 && m.Peak >= 80)
             .OrderByDescending(m => m.Peak * Math.Sqrt(m.Area320)).Take(3).OrderBy(m => m.R).ToArray();
 
-        var aArea320 = markers
-            .Where(m => m.U is >= 1.62 and <= 2.72 && m.V is >= -1.58 and <= -0.58 && m.Area320 >= 10.0 && m.Peak >= 74)
-            .Sum(m => m.Area320);
+        // Lever A's retroreflector sits on the rear housing plane at (u ≈ 2.13, v ≈ -1.05), staying within ±0.09 UV
+        // across all 360° wheel angles and both key faces. Gating tightly around sideLeverAnchorUv excludes adjacent
+        // slot/housing reflections (~80 px) so they neither inflate A's rest baseline nor mask lever pull-downs.
+        var acceptRadius = sideLeverAnchorSeeded ? 0.28 : 0.36;
+        var aZone = markers
+            .Where(m => m.U is >= 1.76 and <= 2.50
+                && m.V is >= -1.40 and <= -0.70
+                && m.Area320 >= 10.0
+                && m.Peak >= 74
+                && Distance(new(m.U, m.V), sideLeverAnchorUv) <= acceptRadius)
+            .ToArray();
+        SideLeverZoneBlobCount = aZone.Length;
+        Marker? pickedA = null;
+        if (aZone.Length == 1)
+        {
+            pickedA = aZone[0];
+        }
+        else if (aZone.Length > 1)
+        {
+            var core = aZone.Where(m => Distance(new(m.U, m.V), sideLeverAnchorUv) <= 0.18).ToArray();
+            pickedA = core.Length > 0
+                ? core.MaxBy(m => m.Area320)
+                : aZone.MinBy(m => Distance(new(m.U, m.V), sideLeverAnchorUv));
+        }
+
+        var aArea320 = pickedA?.Area320 ?? 0.0;
         var hasAMarker = aArea320 >= 24.0;
         var aContrast = aArea320;
+        IrPoint? aObservedUv = pickedA is { } am ? new IrPoint(am.U, am.V) : null;
+        var extraPeripheralHealthy = markers.Any(m =>
+            m.Area320 >= 18.0
+            && m.R is >= 1.15 and <= 4.35
+            && Distance(new(m.U, m.V), sideLeverAnchorUv) > 0.65);
 
         return DecodeCore(
-            sourceUs, phase, isRotatingFast, isRotatingModerately,
+            sourceUs, phase, isRotatingFast, isRotatingModerately, isSpinningViolently,
             bg: 0, p99: Math.Max(maxPeak, (byte)120),
-            bestB, rightZone, leftZone, hasAMarker, aContrast, isClusterMode: true);
+            bestB, rightZone, leftZone, hasAMarker, aContrast,
+            aObservedUv, extraPeripheralHealthy, isClusterMode: true);
+    }
+
+    private void UpdateSideLeverAnchorUv(IrPoint? observedUv)
+    {
+        if (observedUv is not { } uv) return;
+        var clampedU = Math.Clamp(uv.X, 1.92, 2.34);
+        var clampedV = Math.Clamp(uv.Y, -1.24, -0.86);
+        sideLeverAnchorUv = sideLeverAnchorSeeded
+            ? new(0.90 * sideLeverAnchorUv.X + 0.10 * clampedU, 0.90 * sideLeverAnchorUv.Y + 0.10 * clampedV)
+            : new(clampedU, clampedV);
+        sideLeverAnchorSeeded = true;
     }
 
     private CarMechanismFrameState DecodeCore(
@@ -451,6 +607,7 @@ public sealed class CarMechanismDecoder
         double phase,
         bool isRotatingFast,
         bool isRotatingModerately,
+        bool isSpinningViolently,
         byte bg,
         byte p99,
         Marker? bestB,
@@ -458,6 +615,8 @@ public sealed class CarMechanismDecoder
         Marker[] leftZone,
         bool hasAMarker,
         double aContrast,
+        IrPoint? aObservedUv,
+        bool extraPeripheralHealthy,
         bool isClusterMode)
     {
         if (calibrateNeutralPending && !isRotatingModerately)
@@ -479,7 +638,29 @@ public sealed class CarMechanismDecoder
                 leftImageStalk.RestPhaseDegrees = phase;
                 leftImageStalk.RestInitialized = true;
             }
-            if (aContrast >= (isClusterMode ? 24.0 : 12.0))
+            if (isClusterMode)
+            {
+                if (!sideLeverActive && aContrast >= 28.0)
+                {
+                    if (sideLeverBaselineReady)
+                    {
+                        var prevExpected = EstimateSideLeverRestProfile(phase).ExpectedRest ?? sideLeverRestContrast;
+                        var scale = Math.Clamp(aContrast / Math.Max(1.0, prevExpected), 0.55, 1.85);
+                        for (var i = 0; i < SideLeverBinCount; i++)
+                        {
+                            if (!sideLeverBinLearned[i]) continue;
+                            sideLeverBinRest[i] *= scale;
+                            sideLeverBinAnchor[i] *= scale;
+                        }
+                    }
+                    sideLeverWarmupSamples.Clear();
+                    sideLeverWarmupCount = 0;
+                    SetSideLeverBin(phase, aContrast);
+                    UpdateSideLeverAnchorUv(aObservedUv);
+                    sideLeverTransitionCount = 0;
+                }
+            }
+            else if (aContrast >= 12.0)
             {
                 sideLeverRestContrast = aContrast;
                 sideLeverRestPhaseDegrees = phase;
@@ -559,56 +740,157 @@ public sealed class CarMechanismDecoder
         }
 
         // A: Left side lever (service brake in primary driving layout).
-        // In 320x240 MCU Clustering, A is a crisp ~43 px retroreflector: 2-frame (~50ms) brake activation across wide
-        // cornering angles (±135°), and 1-frame (~25ms) instant release at ANY wheel angle so brake never drags!
+        // In 320x240 MCU Clustering, A sits on the rear housing plane at (u ≈ 2.13, v ≈ -1.05): 2-frame (~50ms) brake
+        // activation across all 360° wheel angles and active cornering (up to 260 °/s), plus instant 1-frame (~25ms)
+        // release at any wheel angle or speed so the brake can never deadlock.
         // In legacy 40x30 grayscale mode, keep strict <=35° calm gating so 8x8 binned off-axis shading never false-triggers.
         var sideLeverChanged = false;
         var peripheralHealthy = bestB is not null || rightZone.Length > 0 || leftZone.Length > 0;
         if (isClusterMode)
         {
-            var visibleReleaseThreshold = sideLeverBaselineReady
-                ? Math.Max(25.0, sideLeverRestContrast * 0.65)
-                : 28.0;
-            if (sideLeverActive && aContrast >= visibleReleaseThreshold)
+            var clusterPeripheralHealthy = peripheralHealthy || extraPeripheralHealthy;
+            var (expectedRest, conservativeRest, nearestDistDeg) = EstimateSideLeverRestProfile(phase);
+            if (expectedRest is double shownRest) sideLeverRestContrast = shownRest;
+            if (conservativeRest is double actRest)
             {
-                // Instant 1-frame brake release at any wheel angle or speed as soon as A's full sticker area returns!
-                sideLeverActive = false;
-                sideLeverChanged = true;
-                sideLeverTransitionCount = 0;
+                sideLeverActiveRest = actRest;
+                sideLeverReleaseRatio = ComputeSideLeverReleaseRatio(nearestDistDeg);
             }
-            else if (isRotatingFast)
+
+            if (sideLeverActive)
             {
-                sideLeverTransitionCount = 0;
+                var releaseThreshold = conservativeRest is double cr
+                    ? Math.Max(25.0, cr * ComputeSideLeverReleaseRatio(nearestDistDeg))
+                    : 28.0;
+                if (aContrast >= releaseThreshold)
+                {
+                    // Instant 1-frame brake release at any wheel angle or speed as soon as A's sticker area returns.
+                    sideLeverActive = false;
+                    sideLeverChanged = true;
+                    sideLeverTransitionCount = 0;
+                }
             }
-            else if (peripheralHealthy)
+
+            if (!sideLeverActive && !isRotatingFast && clusterPeripheralHealthy)
             {
+                var bin = SideLeverBinIndex(phase);
                 if (!sideLeverBaselineReady)
                 {
-                    if (aContrast >= 26.0)
+                    // Prefer >= 36 px during initial startup so a pulled-down residual sliver (16..34 px) cannot seed
+                    // a bogus baseline; fall back to >= 26 px only if 8 calm frames stay consistently dim.
+                    var minSeedArea = sideLeverLowCandidateFrames >= 8 ? 26.0 : 36.0;
+                    if (aContrast >= minSeedArea)
                     {
-                        if (++sideLeverWarmupCount >= 2)
+                        if (sideLeverWarmupSamples.Count == 0
+                            || Math.Abs(ShortestSignedDegrees(phase, sideLeverWarmupStartPhase)) > 22.0)
                         {
-                            sideLeverRestContrast = aContrast;
-                            sideLeverRestPhaseDegrees = phase;
-                            sideLeverBaselineReady = true;
+                            sideLeverWarmupSamples.Clear();
+                            sideLeverWarmupStartPhase = phase;
+                        }
+
+                        sideLeverWarmupSamples.Add(aContrast);
+                        sideLeverWarmupCount = sideLeverWarmupSamples.Count;
+                        if (sideLeverWarmupSamples.Count >= SideLeverInitialWarmupFrames)
+                        {
+                            sideLeverWarmupSamples.Sort();
+                            var seedRest = sideLeverWarmupSamples[(sideLeverWarmupSamples.Count - 1) / 2];
+                            SetSideLeverBin(phase, seedRest);
+                            UpdateSideLeverAnchorUv(aObservedUv);
+                            sideLeverWarmupSamples.Clear();
+                            sideLeverWarmupCount = 0;
                         }
                     }
                     else
                     {
+                        if (aContrast >= 26.0) sideLeverLowCandidateFrames++;
+                        else sideLeverLowCandidateFrames = 0;
+                        sideLeverWarmupSamples.Clear();
                         sideLeverWarmupCount = 0;
                     }
                 }
-                else if (!sideLeverActive && aContrast >= Math.Max(26.0, sideLeverRestContrast * 0.72)
-                    && Math.Abs(ShortestSignedDegrees(phase, sideLeverRestPhaseDegrees)) <= 45.0)
+                else if (sideLeverBinLearned[bin])
                 {
-                    var alpha = aContrast > sideLeverRestContrast * 1.25 ? 0.35 : 0.10;
-                    sideLeverRestContrast = (1.0 - alpha) * sideLeverRestContrast + alpha * aContrast;
+                    if (aContrast >= Math.Max(28.0, (conservativeRest ?? sideLeverRestContrast) * 0.72))
+                    {
+                        sideLeverWarmupSamples.Clear();
+                        sideLeverWarmupCount = 0;
+                        var cur = sideLeverBinRest[bin];
+                        var anchor = sideLeverBinAnchor[bin] > 0 ? sideLeverBinAnchor[bin] : cur;
+                        if (aContrast > cur * 1.22)
+                        {
+                            // Hard-cap glare creep relative to the bin's clean anchor so even indefinite glare bursts
+                            // can never push the occlusion threshold up into normal UP area.
+                            sideLeverBinRest[bin] = Math.Min(
+                                anchor * 1.32,
+                                0.98 * cur + 0.02 * Math.Min(aContrast, cur * 1.12));
+                        }
+                        else
+                        {
+                            var alpha = aContrast < cur ? 0.12 : 0.06;
+                            sideLeverBinRest[bin] = (1.0 - alpha) * cur + alpha * aContrast;
+                            sideLeverBinAnchor[bin] = 0.96 * anchor + 0.04 * aContrast;
+                            UpdateSideLeverAnchorUv(aObservedUv);
+                        }
+                    }
+                }
+                else if (nearestDistDeg <= 30.0)
+                {
+                    if (aContrast >= Math.Max(28.0, (conservativeRest ?? sideLeverRestContrast) * 0.72))
+                    {
+                        sideLeverWarmupSamples.Clear();
+                        sideLeverWarmupCount = 0;
+                        var cap = (expectedRest ?? sideLeverRestContrast) * 1.30;
+                        SetSideLeverBin(phase, Math.Min(aContrast, cap));
+                        UpdateSideLeverAnchorUv(aObservedUv);
+                    }
+                }
+                else
+                {
+                    if (aContrast >= Math.Max(28.0, (conservativeRest ?? sideLeverRestContrast) * 0.62))
+                    {
+                        if (sideLeverWarmupSamples.Count == 0 || sideLeverWarmupBin != bin)
+                        {
+                            sideLeverWarmupSamples.Clear();
+                            sideLeverWarmupBin = bin;
+                        }
+
+                        sideLeverWarmupSamples.Add(aContrast);
+                        sideLeverWarmupCount = sideLeverWarmupSamples.Count;
+                        if (sideLeverWarmupSamples.Count >= SideLeverFarAngleWarmupFrames)
+                        {
+                            sideLeverWarmupSamples.Sort();
+                            var med = sideLeverWarmupSamples[(sideLeverWarmupSamples.Count - 1) / 2];
+                            var cap = (expectedRest ?? sideLeverRestContrast) * 2.20;
+                            SetSideLeverBin(phase, Math.Min(med, cap));
+                            UpdateSideLeverAnchorUv(aObservedUv);
+                            sideLeverWarmupSamples.Clear();
+                            sideLeverWarmupCount = 0;
+                        }
+                    }
+                    else
+                    {
+                        sideLeverWarmupSamples.Clear();
+                        sideLeverWarmupCount = 0;
+                    }
                 }
 
-                var withinClusterCone = sideLeverBaselineReady
-                    && Math.Abs(ShortestSignedDegrees(phase, sideLeverRestPhaseDegrees)) <= 145.0;
-                var occludedClusterNow = aContrast <= Math.Max(21.0, sideLeverRestContrast * 0.52);
-                if (!sideLeverActive && withinClusterCone && occludedClusterNow)
+                (expectedRest, conservativeRest, nearestDistDeg) = EstimateSideLeverRestProfile(phase);
+                if (expectedRest is double updatedRest) sideLeverRestContrast = updatedRest;
+                if (conservativeRest is double updatedAct)
+                {
+                    sideLeverActiveRest = updatedAct;
+                    sideLeverReleaseRatio = ComputeSideLeverReleaseRatio(nearestDistDeg);
+                }
+            }
+
+            if (!sideLeverActive && !sideLeverChanged)
+            {
+                if (isSpinningViolently || !clusterPeripheralHealthy)
+                {
+                    sideLeverTransitionCount = 0;
+                }
+                else if (conservativeRest is double occRest
+                    && aContrast <= Math.Max(18.0, occRest * SideLeverOccludeRatio))
                 {
                     var activateConfirm = Math.Max(2, confirmNeeded);
                     if (++sideLeverTransitionCount >= activateConfirm)
@@ -616,6 +898,8 @@ public sealed class CarMechanismDecoder
                         sideLeverActive = true;
                         sideLeverChanged = true;
                         sideLeverTransitionCount = 0;
+                        sideLeverWarmupSamples.Clear();
+                        sideLeverWarmupCount = 0;
                     }
                 }
                 else

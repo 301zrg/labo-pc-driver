@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../LaboPc.Core/LaboPc.Core.csproj"/></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../LaboPc.Core/LaboPc.Core.csproj"/>
+    <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256"/>
+  </ItemGroup>
+</Project>

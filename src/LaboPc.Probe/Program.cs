@@ -21,10 +21,16 @@ try
         case "vjoy-info":
             Console.WriteLine(JsonSerializer.Serialize(VJoyDevice.Inspect(uint.Parse(Value("--device") ?? "1")), new JsonSerializerOptions { WriteIndented = true }));
             break;
+        case "vigem-info":
+            Console.WriteLine(JsonSerializer.Serialize(ViGEmXboxDevice.Inspect(), new JsonSerializerOptions { WriteIndented = true }));
+            break;
         case "apply-ets2":
-            var mapPath = Value("--mapping") ?? Path.Combine("profiles", "ets2-mapping.json");
-            var mapping = ControllerMappingProfile.LoadOrDefault(mapPath);
-            var applied = Ets2ConfigInstaller.BackupAndApplyAll(mapping, enableSteeringCamera: !args.Contains("--no-steer-cam"), Value("--ets2-root"));
+            var gameKind = string.Equals(Value("--game"), "ats", StringComparison.OrdinalIgnoreCase)
+                ? GameIntegrationKind.Ats
+                : GameIntegrationKind.Ets2;
+            var mapPath = Value("--mapping") ?? Path.Combine("profiles", gameKind == GameIntegrationKind.Ats ? "user/ats.json" : "ets2-mapping.json");
+            var mapping = ControllerMappingProfile.LoadOrDefault(mapPath, gameKind == GameIntegrationKind.Ats ? "ats" : "ets2");
+            var applied = Ets2ConfigInstaller.BackupAndApplyAll(mapping, gameKind, enableSteeringCamera: !args.Contains("--no-steer-cam"), Value("--ets2-root") ?? Value("--game-root"));
             Console.WriteLine(JsonSerializer.Serialize(applied, new JsonSerializerOptions { WriteIndented = true }));
             break;
         case "vjoy-test":

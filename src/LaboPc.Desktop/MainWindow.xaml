@@ -1,6 +1,6 @@
 <Window x:Class="LaboPc.Desktop.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Labo PC Driver — 欧卡2 (ETS2) 原槽方向盘与全机关控制台" Width="1260" Height="900" MinWidth="1080" MinHeight="760" Background="#F3F5F7">
+ Title="Labo PC Driver — 通用 PC 驾驶与全机关控制台" Width="1280" Height="920" MinWidth="1100" MinHeight="780" Background="#F3F5F7">
  <Window.Resources>
   <Style TargetType="Button"><Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="0,0,8,0"/></Style>
   <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#17232F"/></Style>
@@ -18,8 +18,8 @@
   <Grid Grid.Row="0" Margin="0,0,0,10">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
    <StackPanel Margin="0,0,12,0">
-    <TextBlock x:Name="HeaderTitleText" Text="Labo Toy-Con 03 欧卡2 (ETS2) 驾驶控制台" FontSize="22" FontWeight="SemiBold"/>
-    <TextBlock x:Name="HeaderSubtitleText" Text="默认主力：简易自动挡（左拨杆 A 下拨刹停 + 摁住自动转倒车，飞机套件免校准专做裸露按键中控台 + 射击键提升桥）；下拉框仍完整保留原飞机摇杆换挡模式。" Foreground="#475868" Margin="0,3,0,0" TextWrapping="Wrap"/>
+    <TextBlock x:Name="HeaderTitleText" Text="Labo Toy-Con 03 通用 PC 驾驶控制台" FontSize="22" FontWeight="SemiBold"/>
+    <TextBlock x:Name="HeaderSubtitleText" Text="支持 vJoy (DirectInput 32键：欧卡2/美卡/拟真方向盘) 与 ViGEmBus Xbox 360 (XInput 免绑键：地平线6/通用赛车) 双后端自由切换。" Foreground="#475868" Margin="0,3,0,0" TextWrapping="Wrap"/>
    </StackPanel>
    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
     <TextBlock x:Name="LangLabelText" Text="🌐 语言 / Lang:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,6,0"/>
@@ -27,8 +27,8 @@
      <ComboBoxItem Content="中文 (简体)" Tag="zh"/>
      <ComboBoxItem Content="English" Tag="en"/>
     </ComboBox>
-    <Button x:Name="OpenVJoyConfigButton" Content="打开 Configure vJoy (建议设32键)" Click="OpenVJoyConfig_Click" Background="#E7EFF8"/>
-    <Button x:Name="DiagnoseVJoyButton" Content="诊断 vJoy" Click="VJoy_Click" Margin="0"/>
+    <Button x:Name="OpenVJoyConfigButton" Content="打开 Configure vJoy (32键)" Click="OpenVJoyConfig_Click" Background="#E7EFF8"/>
+    <Button x:Name="DiagnoseVJoyButton" Content="检查驱动 (vJoy / ViGEm)" Click="VJoy_Click" Margin="0"/>
    </WrapPanel>
   </Grid>
 
@@ -62,30 +62,70 @@
   <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#D0DAE3" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,10">
    <StackPanel>
     <WrapPanel VerticalAlignment="Center">
+     <TextBlock x:Name="GameProfileLabelText" Text="游戏预设：" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+     <ComboBox x:Name="GameProfilePicker" Width="268" SelectionChanged="GameProfilePicker_Changed" Margin="0,0,8,0" VerticalContentAlignment="Center"/>
+     <TextBlock x:Name="OutputBackendLabelText" Text="输出后端：" VerticalAlignment="Center" Margin="0,0,4,0"/>
+     <ComboBox x:Name="OutputBackendPicker" Width="178" SelectedIndex="0" SelectionChanged="OutputBackend_Changed" Margin="0,0,8,0" VerticalContentAlignment="Center">
+      <ComboBoxItem x:Name="BackendVJoyItem" Content="vJoy (32键 DirectInput)" Tag="vjoy"/>
+      <ComboBoxItem x:Name="BackendXboxItem" Content="Xbox 360 (ViGEm 免绑键)" Tag="xbox360"/>
+     </ComboBox>
+     <TextBlock x:Name="WheelRangeLabelText" Text="转角：" VerticalAlignment="Center" Margin="0,0,4,0"/>
+     <ComboBox x:Name="WheelRangePicker" Width="76" SelectedIndex="4" SelectionChanged="SteeringTune_Changed" Margin="0,0,8,0" VerticalContentAlignment="Center">
+      <ComboBoxItem Content="270°" Tag="270"/>
+      <ComboBoxItem Content="360°" Tag="360"/>
+      <ComboBoxItem Content="540°" Tag="540"/>
+      <ComboBoxItem Content="720°" Tag="720"/>
+      <ComboBoxItem Content="900°" Tag="900"/>
+     </ComboBox>
+     <TextBlock x:Name="SteeringGammaLabelText" Text="曲线：" VerticalAlignment="Center" Margin="0,0,4,0"/>
+     <ComboBox x:Name="SteeringGammaPicker" Width="106" SelectedIndex="0" SelectionChanged="SteeringTune_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
+      <ComboBoxItem x:Name="GammaLinearItem" Content="1.0 线性" Tag="1.0"/>
+      <ComboBoxItem x:Name="GammaMildItem" Content="1.15 微柔" Tag="1.15"/>
+      <ComboBoxItem x:Name="GammaSmoothItem" Content="1.35 柔和" Tag="1.35"/>
+      <ComboBoxItem x:Name="GammaExtraItem" Content="1.55 更柔" Tag="1.55"/>
+     </ComboBox>
+     <TextBlock x:Name="SteeringAntiDeadzoneLabelText" Text="起步量：" VerticalAlignment="Center" Margin="0,0,4,0" ToolTip="仅 Xbox 模式：方向盘一离开中心，摇杆就从这个百分比起步，抵消游戏的摇杆内死区"/>
+     <ComboBox x:Name="SteeringAntiDeadzonePicker" Width="64" SelectedIndex="0" SelectionChanged="SteeringTune_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
+      <ComboBoxItem Content="0%" Tag="0"/>
+      <ComboBoxItem Content="4%" Tag="0.04"/>
+      <ComboBoxItem Content="8%" Tag="0.08"/>
+      <ComboBoxItem Content="12%" Tag="0.12"/>
+      <ComboBoxItem Content="16%" Tag="0.16"/>
+      <ComboBoxItem Content="20%" Tag="0.20"/>
+     </ComboBox>
+     <Button x:Name="ArmButton" Content="启用驾驶输出 (Arm)" Click="ArmDriving_Click" Background="#1B7F4B" Foreground="White" FontWeight="SemiBold"/>
+     <Button x:Name="DisarmButton" Content="解除输出 (Disarm)" Click="DisarmDriving_Click"/>
+     <Button x:Name="EmergencyStopButton" Content="急停归零 (E-Stop)" Click="EmergencyStop_Click" Background="#B42318" Foreground="White" FontWeight="SemiBold"/>
+     <Button x:Name="RestartHostButton" Content="重连输出服务" Click="RestartOutputHost_Click" Margin="0"/>
+    </WrapPanel>
+
+    <WrapPanel VerticalAlignment="Center" Margin="0,6,0,0">
      <TextBlock x:Name="DriveModeLabelText" Text="驾驶模式：" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
-     <ComboBox x:Name="SetupModePicker" Width="236" SelectedIndex="0" SelectionChanged="SetupMode_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
+     <ComboBox x:Name="SetupModePicker" Width="228" SelectedIndex="0" SelectionChanged="SetupMode_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
       <ComboBoxItem x:Name="SetupMode3Item" Content="3手柄：方向盘+踏板+飞机中控" Tag="3"/>
       <ComboBoxItem x:Name="SetupMode2Item" Content="2手柄：方向盘+踏板 (充电备用)" Tag="2"/>
      </ComboBox>
      <TextBlock x:Name="BrakeSourceLabelText" Text="刹车源：" VerticalAlignment="Center" Margin="0,0,4,0"/>
      <ComboBox x:Name="TwoBrakePicker" Width="196" SelectedIndex="0" SelectionChanged="TwoBrake_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
       <ComboBoxItem x:Name="BrakeSideLeverItem" Content="左侧拨杆 A 下拨刹车 (推荐)" Tag="side-lever"/>
-      <ComboBoxItem x:Name="BrakePullItem" Content="右侧拉手 B 线性刹车 (Rz)" Tag="pull"/>
+      <ComboBoxItem x:Name="BrakePullItem" Content="右侧拉手 B 线性刹车" Tag="pull"/>
       <ComboBoxItem x:Name="BrakeAuxItem" Content="飞机摇杆前推刹车 (仅3手柄)" Tag="aux"/>
-      <ComboBoxItem x:Name="BrakeNoneItem" Content="键盘 / 独立按钮刹车 (Rz=0)" Tag="none"/>
+      <ComboBoxItem x:Name="BrakeNoneItem" Content="键盘 / 独立按钮刹车" Tag="none"/>
      </ComboBox>
-     <TextBlock x:Name="TransmissionLabelText" Text="欧卡挡位：" VerticalAlignment="Center" Margin="0,0,4,0"/>
-     <ComboBox x:Name="TransmissionPicker" Width="216" SelectedIndex="0" SelectionChanged="Transmission_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
-      <ComboBoxItem x:Name="TransSimpleItem" Content="简易自动挡 (左拨杆刹+倒车，推荐)" Tag="0"/>
-      <ComboBoxItem x:Name="TransRealItem" Content="真实自动挡 (保留飞机右D·左N/R)" Tag="1"/>
-      <ComboBoxItem x:Name="TransSeqItem" Content="序列式手动挡 (保留飞机拨1-12挡)" Tag="2"/>
-     </ComboBox>
-     <CheckBox x:Name="HoldToReverseBox" Content="摁住左拨杆转倒车" IsChecked="True" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="简易自动挡下，下拨保持左侧拨杆 A 时，刹停后自动补发一次松刹再踩脉冲，无需来回拨动即可直接进入倒车"/>
-     <Button x:Name="ArmButton" Content="启用驾驶输出 (Arm)" Click="ArmDriving_Click" Background="#1B7F4B" Foreground="White" FontWeight="SemiBold"/>
-     <Button x:Name="DisarmButton" Content="解除输出 (Disarm)" Click="DisarmDriving_Click"/>
-     <Button x:Name="EmergencyStopButton" Content="急停归零 (E-Stop)" Click="EmergencyStop_Click" Background="#B42318" Foreground="White" FontWeight="SemiBold"/>
-     <Button x:Name="RestartHostButton" Content="重连输出服务" Click="RestartOutputHost_Click" Margin="0"/>
+     <StackPanel x:Name="ScsGearboxPanel" Orientation="Horizontal" VerticalAlignment="Center">
+      <TextBlock x:Name="TransmissionLabelText" Text="卡车挡位：" VerticalAlignment="Center" Margin="0,0,4,0"/>
+      <ComboBox x:Name="TransmissionPicker" Width="216" SelectedIndex="0" SelectionChanged="Transmission_Changed" Margin="0,0,10,0" VerticalContentAlignment="Center">
+       <ComboBoxItem x:Name="TransSimpleItem" Content="简易自动挡 (左拨杆刹+倒车，推荐)" Tag="0"/>
+       <ComboBoxItem x:Name="TransRealItem" Content="真实自动挡 (保留飞机右D·左N/R)" Tag="1"/>
+       <ComboBoxItem x:Name="TransSeqItem" Content="序列式手动挡 (保留飞机拨1-12挡)" Tag="2"/>
+      </ComboBox>
+      <CheckBox x:Name="HoldToReverseBox" Content="摁住左拨杆转倒车" IsChecked="True" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="简易自动挡下，下拨保持左侧拨杆 A 时，刹停后自动补发一次松刹再踩脉冲，无需来回拨动即可直接进入倒车"/>
+     </StackPanel>
+     <CheckBox x:Name="BrakeCutsThrottleBox" Content="刹车自动切油门" IsChecked="True" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="卡车模拟建议开启防误踩；地平线/竞速漂移建议关闭以支持左脚刹车"/>
+     <CheckBox x:Name="SoftOverRotateReturnBox" Content="超转即刻回正(软止挡)" IsChecked="False" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="纸板方向盘无机械死挡：急弯打过满舵后，只要往回打就立即开始减小游戏转向输出，消除满舵后的空回程且不破坏物理归中"/>
+     <CheckBox x:Name="AuxRightStickLookBox" Content="飞机摇杆=右摇杆环顾视角" IsChecked="False" Visibility="Collapsed" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" VerticalAlignment="Center" Margin="0" ToolTip="Xbox 360 模式下，将飞机裸露摇杆直接输出为模拟右摇杆视角"/>
     </WrapPanel>
+
     <Grid Margin="0,7,0,0">
      <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
      <TextBlock x:Name="DrivingStatusText" Text="输出状态：未启用 (Disarmed) — 连接手柄并完成归中/恢复后点击“启用驾驶输出”" FontWeight="SemiBold" Foreground="#855B14" TextWrapping="Wrap"/>
@@ -132,7 +172,7 @@
           <CheckBox x:Name="InvertAuxShiftBox" Content="对调飞机左右换挡方向 (钥匙反插时勾选)" Checked="AuxShiftInvert_Changed" Unchecked="AuxShiftInvert_Changed" VerticalAlignment="Center" Margin="4,0,0,0"/>
          </WrapPanel>
          <TextBlock x:Name="WheelPreview" Text="原槽转向预览：连接 wheel 后固定底座并点击归中" Margin="0,7,0,0" TextWrapping="Wrap"/>
-         <TextBlock x:Name="AuxLiveSummaryText" Text="飞机中控 (aux)：等待连接第2只右 Joy-Con（支持自然前倾自动恢复、轻拨换挡、前扳机提升桥与裸露按键中控台）" Foreground="#365069" Margin="0,4,0,0" TextWrapping="Wrap"/>
+         <TextBlock x:Name="AuxLiveSummaryText" Text="飞机中控 (aux)：等待连接第2只右 Joy-Con（支持前扳机红外触发与裸露按键中控台）" Foreground="#365069" Margin="0,4,0,0" TextWrapping="Wrap"/>
         </StackPanel>
        </Border>
 
@@ -200,7 +240,7 @@
          </WrapPanel>
          <WrapPanel Margin="0,6,0,0" VerticalAlignment="Center">
           <CheckBox x:Name="SwapPaddlesBox" Content="对调左右拨杆与旋钮 (C↔D, E↔F)" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" Margin="0,0,14,0"/>
-          <CheckBox x:Name="RightKnobFallbackBox" Content="F右旋钮贴纸容错模式（任意换挡触发灯光步进）" IsChecked="True" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" Margin="0,0,14,0"/>
+          <CheckBox x:Name="RightKnobFallbackBox" Content="F右旋钮贴纸容错模式（任意换挡触发步进）" IsChecked="True" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed" Margin="0,0,14,0"/>
           <CheckBox x:Name="LeftKnobFallbackBox" Content="E左旋钮单键模式" Checked="MechanismOption_Changed" Unchecked="MechanismOption_Changed"/>
          </WrapPanel>
          <TextBlock x:Name="CarMechanismsText" FontFamily="Consolas" FontSize="13.5" Margin="0,8,0,0" TextWrapping="Wrap"
@@ -211,28 +251,41 @@
      </ScrollViewer>
     </TabItem>
 
-    <TabItem x:Name="TabMappings" Header="2. 欧卡2 键位映射表" Padding="10,5">
+    <TabItem x:Name="TabMappings" Header="2. 游戏键位映射与绑键助手" Padding="10,5">
      <Grid Margin="10">
       <Grid.RowDefinitions>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="*"/>
       </Grid.RowDefinitions>
-      <WrapPanel Grid.Row="0" Margin="0,0,0,8" VerticalAlignment="Center">
-       <Button x:Name="ApplyEts2Button" Content="一键写入欧卡2配置 (自动备份 controls.sii)" Click="ApplyToEts2_Click" Background="#1B7F4B" Foreground="White" FontWeight="SemiBold"/>
-       <Button x:Name="PulseNowButton" Content="立即脉冲测试选中项" Click="PulseSelectedNow_Click"/>
-       <Button x:Name="PulseDelayedButton" Content="3秒后发绑键信号 (手动绑键助手)" Click="PulseSelectedDelayed_Click" Background="#E7EFF8" FontWeight="SemiBold"/>
-       <Button x:Name="SaveMappingButton" Content="保存键位配置" Click="SaveMapping_Click"/>
-       <Button x:Name="ResetMappingButton" Content="恢复默认键位" Click="ResetDefaultMapping_Click" Margin="0"/>
-       <TextBlock x:Name="MappingTipText" Text="提示：可直接点“一键写入欧卡2配置”（退出欧卡2设置界面或重启游戏生效）；若想在欧卡2界面手动改键，选中下方一行点“3秒后发绑键信号”，再切去欧卡点槽位即可稳绑！建议在 Steam 右键欧卡2 → 属性 → 控制器 → 选“禁用 Steam 输入”。" Foreground="#4F6375" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
-      </WrapPanel>
+      <StackPanel Grid.Row="0" Margin="0,0,0,8">
+       <WrapPanel VerticalAlignment="Center">
+        <Button x:Name="ApplyEts2Button" Content="一键写入欧卡2配置 (自动备份 controls.sii)" Click="ApplyToEts2_Click" Background="#1B7F4B" Foreground="White" FontWeight="SemiBold"/>
+        <Button x:Name="ApplyFh6VJoyButton" Content="一键写入地平线 6 vJoy 方向盘配置" Click="ApplyFh6VJoy_Click" Background="#1B7F4B" Foreground="White" FontWeight="SemiBold" Visibility="Collapsed"/>
+        <Button x:Name="RestoreFh6Button" Content="还原地平线 6 原版文件" Click="RestoreFh6_Click" Visibility="Collapsed"/>
+        <TextBlock x:Name="Fh6StatusText" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed"/>
+        <Button x:Name="PulseNowButton" Content="立即脉冲测试选中项" Click="PulseSelectedNow_Click"/>
+        <Button x:Name="PulseDelayedButton" Content="3秒后发绑键信号" Click="PulseSelectedDelayed_Click" Background="#E7EFF8" FontWeight="SemiBold"/>
+        <Button x:Name="SaveMappingButton" Content="保存当前预设" Click="SaveMapping_Click"/>
+        <Button x:Name="SaveAsPresetButton" Content="另存为新预设…" Click="SaveAsPreset_Click"/>
+        <Button x:Name="ResetMappingButton" Content="恢复预设默认" Click="ResetDefaultMapping_Click" Margin="0"/>
+       </WrapPanel>
+       <WrapPanel x:Name="AxisBindAssistPanel" Margin="0,6,0,0" VerticalAlignment="Center">
+        <TextBlock x:Name="AxisBindLabelText" Text="3秒绑轴助手 (解除输出后使用)：" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <Button x:Name="BindSteerAxisButton" Content="3秒扫转向轴 (X)" Click="BindSteerAxis_Click" Background="#EEF4FA"/>
+        <Button x:Name="BindThrottleAxisButton" Content="3秒扫油门轴 (Y)" Click="BindThrottleAxis_Click" Background="#EEF4FA"/>
+        <Button x:Name="BindBrakeAxisButton" Content="3秒扫刹车轴 (Rz)" Click="BindBrakeAxis_Click" Background="#EEF4FA" Margin="0"/>
+       </WrapPanel>
+       <TextBlock x:Name="MappingTipText" Text="提示：欧卡2/美卡可直接一键写入配置；地平线6选 Xbox 360 预设进游戏零配置直玩；其他模拟赛车游戏可用 3 秒绑轴/绑键助手快速完成手动绑定。" Foreground="#4F6375" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
+      </StackPanel>
       <TextBlock x:Name="MappingWarningText" Grid.Row="1" Foreground="#B42318" FontWeight="SemiBold" Margin="0,0,0,6" TextWrapping="Wrap" Visibility="Collapsed"/>
       <DataGrid x:Name="MappingsGrid" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single">
        <DataGrid.Columns>
-        <DataGridTextColumn x:Name="ColMapPhysical" Header="实物机关" Binding="{Binding DisplayName}" IsReadOnly="True" Width="230"/>
-        <DataGridTextColumn x:Name="ColMapFunction" Header="欧卡2 建议绑定功能 (可改备注)" Binding="{Binding Ets2Function, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+        <DataGridTextColumn x:Name="ColMapPhysical" Header="实物机关" Binding="{Binding DisplayName}" IsReadOnly="True" Width="225"/>
+        <DataGridTextColumn x:Name="ColMapFunction" Header="游戏功能说明 (可改备注)" Binding="{Binding Ets2Function, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
         <DataGridTextColumn x:Name="ColMapVJoyBtn" Header="vJoy按钮(0-32)" Binding="{Binding VJoyButton, UpdateSourceTrigger=PropertyChanged}" Width="110"/>
-        <DataGridComboBoxColumn x:Name="BehaviorColumn" Header="触发方式" SelectedValueBinding="{Binding Behavior, UpdateSourceTrigger=PropertyChanged}" Width="145"/>
+        <DataGridComboBoxColumn x:Name="ColMapXboxTarget" Header="Xbox 360 按键" SelectedValueBinding="{Binding XboxTarget, UpdateSourceTrigger=PropertyChanged}" Width="125" Visibility="Collapsed"/>
+        <DataGridComboBoxColumn x:Name="BehaviorColumn" Header="触发方式" SelectedValueBinding="{Binding Behavior, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
        </DataGrid.Columns>
       </DataGrid>
      </Grid>

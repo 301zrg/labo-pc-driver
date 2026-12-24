@@ -11,7 +11,7 @@ public readonly record struct WheelTracking(bool Valid, double PhaseDegrees, dou
 /// </summary>
 public sealed class WheelAngleTracker
 {
-    private readonly double halfRange;
+    private double halfRange;
     private readonly double maxSpeed;
     private readonly long maximumGapUs;
     private readonly long gravityBridgeUs;
@@ -28,6 +28,7 @@ public sealed class WheelAngleTracker
     private double gyroBias;
     private double lastGyro;
     private byte? lastTimer;
+    public double TotalRangeDegrees => halfRange * 2;
     public WheelTracking Current { get; private set; } = new(false, 0, 0, 0, 0, "center required");
 
     public WheelAngleTracker(double totalRangeDegrees = 900, double maxSpeedDegreesPerSecond = 1080,
@@ -42,6 +43,15 @@ public sealed class WheelAngleTracker
         this.maximumGapUs = maximumGapUs;
         this.gravityBridgeUs = gravityBridgeUs;
         this.autoRecover = autoRecover;
+    }
+
+    public void SetTotalRangeDegrees(double totalRangeDegrees)
+    {
+        if (!double.IsFinite(totalRangeDegrees) || totalRangeDegrees < 90 || totalRangeDegrees > 2880)
+            throw new ArgumentOutOfRangeException(nameof(totalRangeDegrees), "Total steering range must be between 90 and 2880 degrees.");
+        halfRange = totalRangeDegrees / 2;
+        if (centered && Current.Valid)
+            Publish(Current.SourceUs, Current.Reason);
     }
 
     public static WheelAngleTracker CreateForDriving(double totalRangeDegrees = 900) =>

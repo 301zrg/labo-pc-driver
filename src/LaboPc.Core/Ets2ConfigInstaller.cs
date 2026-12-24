@@ -69,12 +69,26 @@ public static partial class Ets2ConfigInstaller
     [GeneratedRegex(@"^(\s*config_lines\[\d+\]:\s*"")(.*)(""\s*)$")]
     private static partial Regex ConfigLineRegex();
 
-    public static string GetDefaultEts2DocumentsRoot() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Euro Truck Simulator 2");
+    public static string GetDefaultEts2DocumentsRoot() => GetDefaultDocumentsRoot(GameIntegrationKind.Ets2);
 
-    public static IReadOnlyList<string> DiscoverProfileDirectories(string? ets2DocumentsRoot = null)
+    public static string GetDefaultDocumentsRoot(GameIntegrationKind game) => game switch
     {
-        var root = ets2DocumentsRoot ?? GetDefaultEts2DocumentsRoot();
+        GameIntegrationKind.Ats => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "American Truck Simulator"),
+        _ => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Euro Truck Simulator 2")
+    };
+
+    public static string GetProcessName(GameIntegrationKind game) => game switch
+    {
+        GameIntegrationKind.Ats => "amtrucks",
+        _ => "eurotrucks2"
+    };
+
+    public static IReadOnlyList<string> DiscoverProfileDirectories(string? ets2DocumentsRoot = null) =>
+        DiscoverProfileDirectories(GameIntegrationKind.Ets2, ets2DocumentsRoot);
+
+    public static IReadOnlyList<string> DiscoverProfileDirectories(GameIntegrationKind game, string? documentsRoot = null)
+    {
+        var root = documentsRoot ?? GetDefaultDocumentsRoot(game);
         if (!Directory.Exists(root)) return [];
         var found = new List<string>();
         foreach (var sub in new[] { "steam_profiles", "profiles" })
@@ -95,9 +109,25 @@ public static partial class Ets2ConfigInstaller
         bool enableSteeringCamera = true,
         string? ets2DocumentsRoot = null)
     {
-        var dirs = DiscoverProfileDirectories(ets2DocumentsRoot);
+        var game = profile.GameIntegration == GameIntegrationKind.Ats
+            ? GameIntegrationKind.Ats
+            : GameIntegrationKind.Ets2;
+        return BackupAndApplyAll(profile, game, enableSteeringCamera, ets2DocumentsRoot);
+    }
+
+    public static IReadOnlyList<Ets2ProfileWriteResult> BackupAndApplyAll(
+        ControllerMappingProfile profile,
+        GameIntegrationKind game,
+        bool enableSteeringCamera = true,
+        string? documentsRoot = null)
+    {
+        var dirs = DiscoverProfileDirectories(game, documentsRoot);
         if (dirs.Count == 0)
-            throw new DirectoryNotFoundException("未找到欧卡2存档目录（Documents\\Euro Truck Simulator 2\\steam_profiles 或 profiles）。请先运行一次欧卡2创建角色存档。");
+        {
+            var folderName = game == GameIntegrationKind.Ats ? "American Truck Simulator" : "Euro Truck Simulator 2";
+            var gameLabel = game == GameIntegrationKind.Ats ? "美卡 (ATS)" : "欧卡2 (ETS2)";
+            throw new DirectoryNotFoundException($"未找到{gameLabel}存档目录（Documents\\{folderName}\\steam_profiles 或 profiles）。请先运行一次游戏创建角色存档。");
+        }
 
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var results = new List<Ets2ProfileWriteResult>(dirs.Count);
