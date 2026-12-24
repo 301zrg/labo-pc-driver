@@ -113,7 +113,7 @@ jobs:
 
           ### 🤖 AI 主导开发说明 / AI-Led Development
           - 主力架构与完整可玩版实现 / Primary Architecture & Implementation: **`Gemini Carbon` (Thinking Effort / 思考强度: `Medium`)**
-          - 早期 P0 传感器通信与离线回放基线探索 / Early P0 Sensor & Replay Exploration: **GPT / Codex & Claude**
+          - 早期 P0 传感器通信与离线回放基线探索 / Early P0 Sensor & Replay Exploration: **GPT / Codex**
 
           ### 🔐 校验信息 / Checksum
           - `__PKG__.zip` (`__MB__ MB`)

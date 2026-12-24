@@ -23,8 +23,8 @@
 
 > 🤖 **AI 主导开发声明 / AI-Led Development Disclosure**
 >
-> - **中文**：本项目由 **AI 主导开发（AI-Led Development）**，人类作者负责真机纸板装配、实车路测反馈与体验决策。当前完整可玩版本的核心架构与代码（包括 Joy-Con `320×240` 片上硬件聚类红外管线、汽车纸板 `A–F` 全机关防误触解码、飞机射击键扳机识别、左拨杆刹停兼摁住倒车、32 键欧卡 2 全中控映射与一键配置写入器）由 **`Gemini Carbon`（思考强度：`Medium`）** 主导完成；早期 P0 传感器通信与离线录制回放基线由 **GPT / Codex** 与 **Claude** 参与探索。
-> - **English**: This is an **AI-led open-source project**, guided by human hardware testing and gameplay feedback. The production driving pipeline—including on-chip `320×240` Joy-Con MCU IR clustering (`0x06`), crosstalk-free Car `A–F` & Plane trigger optical decoders, hold-to-reverse braking, 32-button cockpit aggregation, and the 1-click Euro Truck Simulator 2 profile installer—was architected and implemented by **`Gemini Carbon` (Thinking Effort: `Medium`)**, building upon early P0 sensor/replay baseline exploration with **GPT / Codex** and **Claude**.
+> - **中文**：本项目由 **AI 主导开发（AI-Led Development）**，人类作者负责真机纸板装配、实车路测反馈与体验决策。当前完整可玩版本的核心架构与代码（包括 Joy-Con `320×240` 片上硬件聚类红外管线、汽车纸板 `A–F` 全机关防误触解码、飞机射击键扳机识别、左拨杆刹停兼摁住倒车、32 键欧卡 2 全中控映射与一键配置写入器）由 **`Gemini Carbon`（思考强度：`Medium`）** 主导完成；早期 P0 传感器通信与离线录制回放基线由 **GPT / Codex** 参与探索。
+> - **English**: This is an **AI-led open-source project**, guided by human hardware testing and gameplay feedback. The production driving pipeline—including on-chip `320×240` Joy-Con MCU IR clustering (`0x06`), crosstalk-free Car `A–F` & Plane trigger optical decoders, hold-to-reverse braking, 32-button cockpit aggregation, and the 1-click Euro Truck Simulator 2 profile installer—was architected and implemented by **`Gemini Carbon` (Thinking Effort: `Medium`)**, building upon early P0 sensor/replay baseline exploration with **GPT / Codex**.
 
 ---
 
