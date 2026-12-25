@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/301zrg/labo-pc-driver/actions/workflows/ci-and-release.yml"><img src="https://github.com/301zrg/labo-pc-driver/actions/workflows/ci-and-release.yml/badge.svg" alt="CI & Release"/></a>
   <a href="https://github.com/301zrg/labo-pc-driver/releases"><img src="https://img.shields.io/github/v/release/301zrg/labo-pc-driver?label=Download%20Portable%20ZIP" alt="Latest Release"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-orange.svg" alt="MITNC-1.0 License"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.1-red.svg" alt="MITNC-1.1 License"/></a>
 </p>
 
 <p align="center">
@@ -165,7 +165,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-output.ps1
 - **[docs/PROTOCOL.md](docs/PROTOCOL.md)** — Joy-Con HID / SPI / IR 协议与 `LABORAW1` 原始录制格式
 - **[docs/REFERENCE-RESEARCH.zh-CN.md](docs/REFERENCE-RESEARCH.zh-CN.md)** — Toy-Con 03 机关物理原理与开源参考对比
 - **[docs/FIRST-RUN.zh-CN.md](docs/FIRST-RUN.zh-CN.md)** / **[docs/PEDAL-CALIBRATION.zh-CN.md](docs/PEDAL-CALIBRATION.zh-CN.md)** — 首次配对、踏板两点标定与早期实验归档
-- **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** & **[LICENSE](LICENSE)** — 第三方开源声明与 MITNC-1.0 许可证
+- **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** & **[LICENSE](LICENSE)** — 第三方开源声明与 MITNC-1.1 许可证
 
 ---
 
@@ -174,4 +174,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-output.ps1
 1. **非官方项目声明 (Non-Affiliation)**：本项目为独立开源爱好者与 AI 协作开发的第三方驱动工具，与 **Nintendo Co., Ltd.（任天堂）** 及 **SCS Software s.r.o.** 无任何关联、授权或背书关系。“Nintendo Switch”、“Joy-Con”、“Nintendo Labo”、“Toy-Con”均为 Nintendo 的注册商标；“Euro Truck Simulator 2”为 SCS Software 的注册商标。
 2. **净室代码与合规声明 (Clean-Room & No Proprietary Assets)**：本仓库仅包含原创开源代码与文档，**不包含任何商业游戏代码、ROM 资源、固件、密钥或第三方内核驱动二进制文件**（`vJoy` 由用户独立安装）。
 3. **使用安全提示 (Safe Use)**：本软件仅限虚拟驾驶游戏娱乐使用，不构成任何真实车辆控制设备。Labo 纸板组件无机械止点与力反馈，游玩时请做好底座防滑并适度用力，避免损坏纸板或导致手柄脱出。
-4. **开源许可 (License)**：本项目源码基于 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（`LicenseRef-MITNC-1.0`，除 Anthropic, PBC 及其关联方外按 MIT 条款免费开放使用与二次开发）发布；第三方组件许可详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+4. **开源许可 (License)**：本项目源码基于 **[MIT + No Capture License (MITNC-1.1)](LICENSE)**（`LicenseRef-MITNC-1.1`，除触发不对称科研限制或 VIP 前沿模型门控的排除方外按 MIT 条款免费开放使用与二次开发）发布；第三方组件许可详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
